@@ -109,11 +109,34 @@ class AdsSettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('video_end_date') ? \Drupal\Core\Datetime\DrupalDateTime::createFromTimestamp(strtotime($config->get('video_end_date'))) : NULL,
     ];
 
+    $form['video_campaign']['video_source'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Video source'),
+      '#options' => [
+        'youtube' => $this->t('YouTube (embedded)'),
+        'local' => $this->t('Self-hosted video (URL)'),
+      ],
+      '#default_value' => $config->get('video_source') ?: 'youtube',
+    ];
+
     $form['video_campaign']['youtube_url'] = [
       '#type' => 'url',
       '#title' => $this->t('YouTube URL'),
       '#default_value' => $config->get('youtube_url'),
       '#description' => $this->t('e.g., https://www.youtube.com/watch?v=dQw4w9WgXcQ or https://www.youtube.com/embed/dQw4w9WgXcQ'),
+      '#states' => [
+        'visible' => [':input[name="video_source"]' => ['value' => 'youtube']],
+      ],
+    ];
+
+    $form['video_campaign']['local_video_url'] = [
+      '#type' => 'url',
+      '#title' => $this->t('Video URL'),
+      '#default_value' => $config->get('local_video_url'),
+      '#description' => $this->t('Direct URL to the video file, e.g. https://example.com/videos/campaign.mp4. MP4 (H.264/AAC) is recommended for the widest browser support.'),
+      '#states' => [
+        'visible' => [':input[name="video_source"]' => ['value' => 'local']],
+      ],
     ];
 
     $form['video_campaign']['interstitial_interval'] = [
@@ -124,6 +147,17 @@ class AdsSettingsForm extends ConfigFormBase {
     ];
 
     return parent::buildForm($form, $form_state);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    parent::validateForm($form, $form_state);
+
+    if ($form_state->getValue('video_source') === 'local' && empty($form_state->getValue('local_video_url'))) {
+      $form_state->setErrorByName('local_video_url', $this->t('Enter the video URL or choose YouTube as the video source.'));
+    }
   }
 
   /**
@@ -148,7 +182,9 @@ class AdsSettingsForm extends ConfigFormBase {
       ->set('alt_text', $form_state->getValue('alt_text'))
       ->set('video_start_date', $video_start ? $video_start->format('Y-m-d H:i:s') : NULL)
       ->set('video_end_date', $video_end ? $video_end->format('Y-m-d H:i:s') : NULL)
+      ->set('video_source', $form_state->getValue('video_source'))
       ->set('youtube_url', $form_state->getValue('youtube_url'))
+      ->set('local_video_url', $form_state->getValue('local_video_url'))
       ->set('interstitial_interval', $form_state->getValue('interstitial_interval'))
       ->save();
 
