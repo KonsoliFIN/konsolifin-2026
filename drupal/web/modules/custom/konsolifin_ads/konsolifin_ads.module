@@ -77,34 +77,53 @@ function konsolifin_ads_page_bottom(array &$page_bottom)
   $end_date_str = $config->get('video_end_date');
   $start_date = $start_date_str ? strtotime($start_date_str) : 0;
   $end_date = $end_date_str ? strtotime($end_date_str) : 0;
-  $youtube_url = $config->get('youtube_url');
+  if (!$start_date || !$end_date || $now < $start_date || $now > $end_date) {
+    return;
+  }
 
-  if ($start_date && $end_date && $now >= $start_date && $now <= $end_date && !empty($youtube_url)) {
+  $video_source = $config->get('video_source') ?: 'youtube';
+  $variables = [
+    '#video_source' => $video_source,
+  ];
+
+  if ($video_source === 'local') {
+    $video_url = $config->get('local_video_url');
+    if (empty($video_url)) {
+      return;
+    }
+    $variables['#video_url'] = $video_url;
+    $variables['#video_title'] = basename((string) parse_url($video_url, PHP_URL_PATH));
+  }
+  else {
+    $youtube_url = $config->get('youtube_url');
+    if (empty($youtube_url)) {
+      return;
+    }
     // Extract embed url if full watch url is provided
     $embed_url = $youtube_url;
     if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i', $youtube_url, $matches)) {
       $video_id = $matches[1];
       $embed_url = 'https://www.youtube.com/embed/' . $video_id;
     }
-
-    $page_bottom['interstitial_ad'] = [
-      '#theme' => 'konsolifin_interstitial',
-      '#youtube_embed_url' => $embed_url,
-      '#attached' => [
-        'library' => [
-          'konsolifin_ads/interstitial',
-        ],
-        'drupalSettings' => [
-          'konsolifin_ads' => [
-            'interstitial_interval' => $config->get('interstitial_interval') ?: 24,
-          ],
-        ],
-      ],
-      '#cache' => [
-        'tags' => $config->getCacheTags(),
-      ],
-    ];
+    $variables['#youtube_embed_url'] = $embed_url;
   }
+
+  $page_bottom['interstitial_ad'] = [
+    '#theme' => 'konsolifin_interstitial',
+    '#attached' => [
+      'library' => [
+        'konsolifin_ads/interstitial',
+      ],
+      'drupalSettings' => [
+        'konsolifin_ads' => [
+          'interstitial_interval' => $config->get('interstitial_interval') ?: 24,
+        ],
+      ],
+    ],
+    '#cache' => [
+      'tags' => $config->getCacheTags(),
+    ],
+  ] + $variables;
 }
 
 /**
@@ -122,7 +141,10 @@ function konsolifin_ads_theme($existing, $type, $theme, $path)
     ],
     'konsolifin_interstitial' => [
       'variables' => [
+        'video_source' => 'youtube',
         'youtube_embed_url' => NULL,
+        'video_url' => NULL,
+        'video_title' => NULL,
       ],
       'template' => 'konsolifin-interstitial',
     ],

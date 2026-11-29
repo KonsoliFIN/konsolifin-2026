@@ -1,4 +1,4 @@
-<div id="konsolifin-interstitial-modal" class="konsolifin-interstitial-overlay" style="display: none;">
+<div id="konsolifin-interstitial-modal" class="konsolifin-interstitial-overlay" data-video-source="{{ video_source }}" style="display: none;">
   <div class="konsolifin-interstitial-content">
     <div class="konsolifin-interstitial-top-bar">
       <button id="konsolifin-interstitial-unmute" class="konsolifin-interstitial-btn konsolifin-interstitial-unmute-btn" aria-label="Kytke äänet (Unmute)">
@@ -7,7 +7,11 @@
       <button id="konsolifin-interstitial-close" class="konsolifin-interstitial-btn konsolifin-interstitial-close-btn" aria-label="Sulje (Close)">&times; Sulje (Close)</button>
     </div>
     <div class="konsolifin-interstitial-video-wrapper">
-      <iframe data-src="{{ youtube_embed_url }}{% if '?' in youtube_embed_url %}&{% else %}?{% endif %}autoplay=1&mute=1&playsinline=1&enablejsapi=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      {% if video_source == 'local' %}
+        <video class="konsolifin-interstitial-video" data-src="{{ video_url }}" data-title="{{ video_title }}" muted playsinline preload="none" disablepictureinpicture></video>
+      {% else %}
+        <iframe data-src="{{ youtube_embed_url }}{% if '?' in youtube_embed_url %}&{% else %}?{% endif %}autoplay=1&mute=1&playsinline=1&enablejsapi=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      {% endif %}
     </div>
   </div>
 </div>

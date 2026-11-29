@@ -35,9 +35,15 @@ konsolifin_ads.settings:
     video_end_date:
       type: string
       label: 'Video Campaign End Date'
+    video_source:
+      type: string
+      label: 'Video source (youtube or local)'
     youtube_url:
       type: string
       label: 'YouTube URL'
+    local_video_url:
+      type: string
+      label: 'Self-hosted video URL'
     interstitial_interval:
       type: integer
       label: 'Show Interval (Hours)'
