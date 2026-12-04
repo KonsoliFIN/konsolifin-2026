@@ -80,7 +80,7 @@ class KonsolifinWorkflowsSettingsForm extends ConfigFormBase {
     $form['channels']['channel_oikoluku'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Oikoluvun kanava'),
-      '#description' => $this->t('Kanava sisällöille, jotka siirtyvät Oikoluku-tilaan (<code>yleinen_julkaisuputki_oikoluettavana</code>). Esim. <code>#oikoluku</code> tai kanava-ID (esim. <code>C0123456789</code>) tai kanavakohtainen webhook-osoite.'),
+      '#description' => $this->t('Kanava sisällöille, jotka siirtyvät Oikoluku-tilaan (<code>yleinen_julkaisuputki_oikoluettavana</code>). Ensimmäisen siirron jälkeen saman sisällön myöhemmät tallennukset (myös julkaisun jälkeen) lähetetään vastauksina samaan viestiketjuun (vaatii Slack Bot Tokenin). Esim. <code>#oikoluku</code> tai kanava-ID (esim. <code>C0123456789</code>).'),
       '#default_value' => $config->get('channel_oikoluku') ?? '',
     ];
 

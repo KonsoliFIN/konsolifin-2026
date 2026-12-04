@@ -11,6 +11,8 @@ services:
       - '@config.factory'
       - '@logger.factory'
       - '@entity_type.manager'
+      - '@keyvalue'
+      - '@current_user'
 
   konsolifin_workflows.workflow_transition_subscriber:
     class: Drupal\konsolifin_workflows\EventSubscriber\WorkflowTransitionSubscriber

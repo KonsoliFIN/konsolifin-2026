@@ -10,8 +10,11 @@ use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
+use Drupal\Core\KeyValueStore\KeyValueStoreInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\konsolifin_workflows\SlackNotificationService;
 use Drupal\node\NodeInterface;
 use Drupal\user\UserInterface;
@@ -564,6 +567,404 @@ class SlackNotificationServiceTest extends TestCase {
     );
 
     $this->assertFalse($service->notifyNewDraft($node));
+  }
+
+  /**
+   * Helper to build an in-memory KeyValueFactory mock for thread storage tests.
+   */
+  protected function createInMemoryKeyValueFactory(array &$storage): KeyValueFactoryInterface {
+    $store = $this->createMock(KeyValueStoreInterface::class);
+    $store->method('get')->willReturnCallback(function (string $key, $default = NULL) use (&$storage) {
+      return array_key_exists($key, $storage) ? $storage[$key] : $default;
+    });
+    $store->method('set')->willReturnCallback(function (string $key, $value) use (&$storage): void {
+      $storage[$key] = $value;
+    });
+    $store->method('delete')->willReturnCallback(function (string $key) use (&$storage): void {
+      unset($storage[$key]);
+    });
+
+    $factory = $this->createMock(KeyValueFactoryInterface::class);
+    $factory->method('get')
+      ->with(SlackNotificationService::OIKOLUKU_THREADS_COLLECTION)
+      ->willReturn($store);
+
+    return $factory;
+  }
+
+  /**
+   * Tests that first move to Oikoluku sends a top-level message and stores ts.
+   */
+  public function testNotifyOikolukuStoresThreadTsOnFirstMove(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = [];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $user = $this->createMock(UserInterface::class);
+    $user->method('hasField')->with('field_slack_id')->willReturn(FALSE);
+    $user->method('getDisplayName')->willReturn('Kirjoittaja');
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+    $node->method('getTitle')->willReturn('Ensimmäinen oikoluku');
+    $node->method('bundle')->willReturn('article');
+    $node->method('getOwner')->willReturn($user);
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          $json = $options['json'];
+          return $json['channel'] === '#oikoluku-kanava'
+            && !array_key_exists('thread_ts', $json)
+            && str_contains($json['text'], 'Ensimmäinen oikoluku');
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE, 'ts' => '1733300000.123456'])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    $this->assertTrue($service->notifyOikoluku($node));
+    $this->assertSame('1733300000.123456', $storage['42'] ?? NULL);
+    $this->assertSame('1733300000.123456', $service->getOikolukuThreadTs($node));
+  }
+
+  /**
+   * Tests that subsequent saves post a thread reply with editor, state, and log.
+   */
+  public function testNotifyOikolukuThreadUpdateSendsReplyInStoredThread(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = ['42' => '1733300000.123456'];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $editorUser = $this->createMock(UserInterface::class);
+    $editorUser->method('hasField')->with('field_slack_id')->willReturn(TRUE);
+    $slackField = $this->createMock(FieldItemListInterface::class);
+    $slackField->method('isEmpty')->willReturn(FALSE);
+    $slackField->method('getString')->willReturn('U_EDITOR');
+    $editorUser->method('get')->with('field_slack_id')->willReturn($slackField);
+
+    $userStorage = $this->createMock(EntityStorageInterface::class);
+    $userStorage->method('load')->with(7)->willReturn($editorUser);
+
+    $stateEntity = $this->createMock(ConfigEntityInterface::class);
+    $stateEntity->method('label')->willReturn('Oikoluettavana');
+    $stateStorage = $this->createMock(EntityStorageInterface::class);
+    $stateStorage->method('load')->with('yleinen_julkaisuputki_oikoluettavana')->willReturn($stateEntity);
+
+    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager->method('getStorage')->willReturnMap([
+      ['node_type', $this->nodeTypeStorage],
+      ['user', $userStorage],
+      ['workflow_state', $stateStorage],
+    ]);
+
+    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser->method('isAuthenticated')->willReturn(TRUE);
+    $currentUser->method('id')->willReturn(7);
+
+    $workflowField = $this->createMock(FieldItemListInterface::class);
+    $workflowField->method('isEmpty')->willReturn(FALSE);
+    $workflowField->method('getString')->willReturn('yleinen_julkaisuputki_oikoluettavana');
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+    $node->method('getTitle')->willReturn('Zelda-arvostelu');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', TRUE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+    $node->method('get')->with('field_tyonkulku')->willReturn($workflowField);
+    $node->method('getRevisionLogMessage')->willReturn('Korjattu pilkkuvirheitä');
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          $json = $options['json'];
+          return $json['channel'] === '#oikoluku-kanava'
+            && $json['thread_ts'] === '1733300000.123456'
+            && str_contains($json['text'], 'Zelda-arvostelu')
+            && str_contains($json['text'], '<@U_EDITOR>')
+            && str_contains($json['text'], 'Oikoluettavana')
+            && str_contains($json['text'], 'Korjattu pilkkuvirheitä');
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE, 'ts' => '1733300099.000001'])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $entityTypeManager,
+      $keyValueFactory,
+      $currentUser,
+    );
+
+    $this->assertTrue($service->notifyOikolukuThreadUpdate($node));
+    // Original thread ts must remain unchanged.
+    $this->assertSame('1733300000.123456', $storage['42']);
+  }
+
+  /**
+   * Tests that thread replies continue even after the content has been published.
+   */
+  public function testNotifyOikolukuThreadUpdateContinuesAfterPublishing(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = ['42' => '1733300000.123456'];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $revisionUser = $this->createMock(UserInterface::class);
+    $revisionUser->method('id')->willReturn('5');
+    $revisionUser->method('hasField')->with('field_slack_id')->willReturn(FALSE);
+    $revisionUser->method('getDisplayName')->willReturn('Päätoimittaja');
+
+    $workflowField = $this->createMock(FieldItemListInterface::class);
+    $workflowField->method('isEmpty')->willReturn(FALSE);
+    $workflowField->method('getString')->willReturn('yleinen_julkaisuputki_julkaistu');
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+    $node->method('getTitle')->willReturn('Julkaistu artikkeli');
+    $node->method('isPublished')->willReturn(TRUE);
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', TRUE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+    $node->method('get')->with('field_tyonkulku')->willReturn($workflowField);
+    $node->method('getRevisionUser')->willReturn($revisionUser);
+    $node->method('getRevisionLogMessage')->willReturn('Korjattu kirjoitusvirhe julkaisun jälkeen');
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          $json = $options['json'];
+          return $json['channel'] === '#oikoluku-kanava'
+            && $json['thread_ts'] === '1733300000.123456'
+            && str_contains($json['text'], 'Päätoimittaja')
+            && str_contains($json['text'], 'Julkaistu')
+            && str_contains($json['text'], 'Korjattu kirjoitusvirhe julkaisun jälkeen');
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    $this->assertTrue($service->notifyOikolukuThreadUpdate($node));
+  }
+
+  /**
+   * Tests that saving a node with no stored proofreading thread sends nothing.
+   */
+  public function testNotifyOikolukuThreadUpdateDoesNothingWithoutStoredThread(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = [];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('99');
+
+    $this->httpClient->expects($this->never())->method('request');
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    $this->assertFalse($service->notifyOikolukuThreadUpdate($node));
+  }
+
+  /**
+   * Tests that moving back to Oikoluku replies to the existing thread instead of starting a new one.
+   */
+  public function testNotifyOikolukuReusesExistingThreadInsteadOfCreatingNewOne(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = ['42' => '1733300000.123456'];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $owner = $this->createMock(UserInterface::class);
+    $owner->method('id')->willReturn('3');
+    $owner->method('hasField')->with('field_slack_id')->willReturn(FALSE);
+    $owner->method('getDisplayName')->willReturn('Kirjoittaja');
+
+    $workflowField = $this->createMock(FieldItemListInterface::class);
+    $workflowField->method('isEmpty')->willReturn(FALSE);
+    $workflowField->method('getString')->willReturn('yleinen_julkaisuputki_oikoluettavana');
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+    $node->method('getTitle')->willReturn('Palautettu oikolukuun');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', TRUE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+    $node->method('get')->with('field_tyonkulku')->willReturn($workflowField);
+    $node->method('getOwner')->willReturn($owner);
+    $node->method('getRevisionLogMessage')->willReturn('');
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          return ($options['json']['thread_ts'] ?? NULL) === '1733300000.123456';
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE, 'ts' => '1733399999.000001'])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    $this->assertTrue($service->notifyOikoluku($node));
+    $this->assertSame('1733300000.123456', $storage['42']);
+  }
+
+  /**
+   * Tests per-save deduplication across presave -> update -> post_transition cycles.
+   */
+  public function testPerSaveDeduplicationAndSubsequentSave(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_oikoluku' => '#oikoluku-kanava',
+    ]);
+
+    $storage = [];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $owner = $this->createMock(UserInterface::class);
+    $owner->method('id')->willReturn('3');
+    $owner->method('hasField')->with('field_slack_id')->willReturn(FALSE);
+    $owner->method('getDisplayName')->willReturn('Kirjoittaja');
+
+    $workflowField = $this->createMock(FieldItemListInterface::class);
+    $workflowField->method('isEmpty')->willReturn(FALSE);
+    $workflowField->method('getString')->willReturn('yleinen_julkaisuputki_oikoluettavana');
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+    $node->method('getTitle')->willReturn('Testiartikkeli');
+    $node->method('bundle')->willReturn('article');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', TRUE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+    $node->method('get')->with('field_tyonkulku')->willReturn($workflowField);
+    $node->method('getOwner')->willReturn($owner);
+    $node->method('getRevisionLogMessage')->willReturn('');
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $requests = [];
+    $this->httpClient->expects($this->exactly(2))
+      ->method('request')
+      ->willReturnCallback(function ($method, $uri, $options) use (&$requests) {
+        $requests[] = $options['json'];
+        return new Response(200, [], json_encode(['ok' => TRUE, 'ts' => '1733300000.123456']));
+      });
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    // Save 1: Initial move to Oikoluku (presave -> notifyOikoluku -> update in reverse order).
+    $service->resetOikolukuSaveTracking($node);
+    $this->assertTrue($service->notifyOikoluku($node));
+    // Must not send a duplicate reply during the same save.
+    $this->assertFalse($service->notifyOikolukuThreadUpdate($node));
+
+    // Save 2: Subsequent save triggers presave reset, then update + post_transition.
+    $service->resetOikolukuSaveTracking($node);
+    $this->assertTrue($service->notifyOikolukuThreadUpdate($node));
+    // If post_transition also calls notifyOikoluku in the same save, no duplicate is sent.
+    $this->assertTrue($service->notifyOikoluku($node));
+
+    $this->assertCount(2, $requests);
+    $this->assertArrayNotHasKey('thread_ts', $requests[0]);
+    $this->assertSame('1733300000.123456', $requests[1]['thread_ts']);
+  }
+
+  /**
+   * Tests deleting a node cleans up its stored proofreading thread ts.
+   */
+  public function testDeleteOikolukuThreadTsRemovesStoredEntry(): void {
+    $storage = ['42' => '1733300000.123456'];
+    $keyValueFactory = $this->createInMemoryKeyValueFactory($storage);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('id')->willReturn('42');
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+      $keyValueFactory,
+    );
+
+    $service->deleteOikolukuThreadTs($node);
+    $this->assertArrayNotHasKey('42', $storage);
+    $this->assertNull($service->getOikolukuThreadTs($node));
   }
 
 }
