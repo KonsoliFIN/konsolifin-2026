@@ -19,6 +19,28 @@ function konsolifin_workflows_node_presave(NodeInterface $node): void {
   $publication_manager->syncPublishingStatus($node);
   $publication_manager->syncPublishingTimestamp($node);
   $publication_manager->stripProofreadingComments($node);
+
+  /** @var \Drupal\konsolifin_workflows\SlackNotificationService $slack_notifier */
+  $slack_notifier = \Drupal::service('konsolifin_workflows.slack_notifier');
+  $slack_notifier->resetOikolukuSaveTracking($node);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_update() for node entities.
+ */
+function konsolifin_workflows_node_update(NodeInterface $node): void {
+  /** @var \Drupal\konsolifin_workflows\SlackNotificationService $slack_notifier */
+  $slack_notifier = \Drupal::service('konsolifin_workflows.slack_notifier');
+  $slack_notifier->notifyOikolukuThreadUpdate($node);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_delete() for node entities.
+ */
+function konsolifin_workflows_node_delete(NodeInterface $node): void {
+  /** @var \Drupal\konsolifin_workflows\SlackNotificationService $slack_notifier */
+  $slack_notifier = \Drupal::service('konsolifin_workflows.slack_notifier');
+  $slack_notifier->deleteOikolukuThreadTs($node);
 }
 
 /**

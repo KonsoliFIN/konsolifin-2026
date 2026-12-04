@@ -302,25 +302,33 @@ Tähän on dokumentoitu kaikki erityisesti KonsoliFINiä varten luodut custom-mo
 - **Oikolukumerkintöjen automaattinen siivous (`stripProofreadingComments`):**
   - Käy läpi julkaistavan artikkelin leipätekstin ja ingressin HTML:n ja poistaa automaattisesti kaikki toimituksen sisäiset oikolukumerkinnät (`<span class="sisalto-oikoluku">...</span>`) DOMDocument/XPath-jäsentimellä, jotta toimituksen sisäiset kommentit eivät päädy julkiselle sivustolle.
   - Koska siivous ajetaan `konsolifin_workflows_node_presave`-hookissa julkaisutilan synkronoinnin (`syncPublishingStatus`) jälkeen, merkinnät poistetaan luotettavasti myös silloin, kun sisältö julkaistaan **ajastetun työnkulkusiirtymän** (cron) kautta.
-- **Entiteetin tallennushook (`konsolifin_workflows_node_presave`):**
-  - Kutsuu `syncPublishingStatus($node)`, `syncPublishingTimestamp($node)` ja `stripProofreadingComments($node)` -metodeja varmistaen julkaisutilan, julkaisuaikaleiman sekä sisällön siisteyden kaikissa tallennustilanteissa (lomakemuokkaus, cronin ajastetut siirtymät, ohjelmalliset tallennukset).
+- **Entiteetin tallennus- ja elinkaarihookit (`konsolifin_workflows_node_presave`, `konsolifin_workflows_node_update`, `konsolifin_workflows_node_delete`):**
+  - `konsolifin_workflows_node_presave` kutsuu `syncPublishingStatus($node)`, `syncPublishingTimestamp($node)` ja `stripProofreadingComments($node)` -metodeja sekä nollaa tallennuskohtaisen oikolukuketjun duplikaattisuojan.
+  - `konsolifin_workflows_node_update` kutsuu `notifyOikolukuThreadUpdate($node)`-metodia, joka lähettää tallennusilmoituksen oikoluvun Slack-viestiketjuun, mikäli solmulle on aiemmin tallennettu ketjutunniste (`ts`).
+  - `konsolifin_workflows_node_delete` poistaa solmun oikolukuketjun tunnisteen KeyValue-varastosta solmun poistuessa.
 - **Lomakemuokkaukset (`konsolifin_workflows_form_node_form_alter`):**
   - Piilottaa Drupalin oletusarvoisen "Julkaistu" -valintaruudun (`$form['status']['#access'] = FALSE`) kaikilta sisältötyypeiltä, joissa on työnkulkukenttä, jotta käyttäjät eivät vahingossa ohita työnkulun tilaan perustuvaa julkaisulogiikkaa.
 - **Slack-ilmoituspalvelu ja triggerit (`SlackNotificationService`, `WorkflowTransitionSubscriber`):**
   - Kuuntelee työnkulun tapahtumaa `WorkflowEvents::POST_TRANSITION`.
-  - **Oikolukutriggeri:** Kun sisältö siirtyy tilaan *Oikoluettavana* (`yleinen_julkaisuputki_oikoluettavana`), lähetetään ilmoitus määritetylle oikoluvun Slack-kanavalle (`channel_oikoluku`) linkkeineen ja kirjoittajatietoineen (täggää kirjoittajan käyttäjätililtä löytyvän `field_slack_id`-tunnuksen muodossa `<@ID>`).
+  - **Uuden luonnoksen triggeri:** Kun työnkulullinen sisältö luodaan uutena luonnoksena (*Creation* &rarr; *Työn alla*, eli `uutisputki_creation` &rarr; `uutisputki_tyon_alla` tai `yleinen_julkaisuputki_creation` &rarr; `yleinen_julkaisuputki_tyon_alla`):
+    - Uutisille (`uutinen` / `uutisputki`) ilmoitus reititetään uutiskanavalle (`channel_news_published`).
+    - Muille työnkulullisille sisältötyypeille (artikkelit, arviot, blogit ym.) ilmoitus reititetään yleiselle kanavalle (`channel_other_published`).
+    - Sisältötyypit, joihin ei ole kytketty työnkulkua (esim. `page`, `julkaisu`, `podcast`, `video`), jäävät automaattisesti ilmoitusten ulkopuolelle.
+  - **Oikolukutriggeri ja viestiketjun seuranta:**
+    - Kun sisältö siirtyy ensimmäisen kerran tilaan *Oikoluettavana* (`yleinen_julkaisuputki_oikoluettavana`), lähetetään ilmoitus oikoluvun Slack-kanavalle (`channel_oikoluku`) linkkeineen ja kirjoittajatietoineen (täggää kirjoittajan `field_slack_id`-tunnuksen muodossa `<@ID>`), ja Slack API:n palauttama viestin aikaleima (`ts`) tallennetaan Drupalin sisäänrakennettuun KeyValue-varastoon (`konsolifin_workflows.oikoluku_threads`) ilman tietomallimuutoksia.
+    - Tämän jälkeen **jokainen solmun tallennus** (myös julkaisun jälkeen ja palattaessa uudelleen oikolukuun) lähettää automaattisesti vastauksen (`thread_ts`) samaan oikoluvun Slack-ketjuun sisältäen tallentajan, nykyisen työnkulun tilan, mahdollisen muutoslokiviestin sekä katselu- ja muokkauslinkit.
   - **Julkaisutriggeri:** Kun sisältö siirtyy tilaan *Julkaistu* (`yleinen_julkaisuputki_julkaistu` tai `uutisputki_julkaistu`):
     - Uutisille (`uutinen` / `uutisputki`) ilmoitus reititetään uutiskanavalle (`channel_news_published`).
-    - Muille sisältötyypeille (artikkelit, arviot ym.) ilmoitus reititetään toiselle kanavalle (`channel_other_published`).
-  - Tukee sekä Slack Bot User OAuth Tokeneita (`xoxb-...` `chat.postMessage`-rajapinnalla) että suoria Incoming Webhook -osoitteita. Virheet ja aikakatkaisut käsitellään siististi lokiin keskeyttämättä julkaisuprosessia.
+    - Muille sisältötyypeille (artikkelit, arviot ym.) ilmoitus reititetään yleiselle kanavalle (`channel_other_published`).
+  - Tukee sekä Slack Bot User OAuth Tokeneita (`xoxb-...` `chat.postMessage`-rajapinnalla; vaaditaan ketjutettuun oikolukuseurantaan) että suoria Incoming Webhook -osoitteita. Virheet ja aikakatkaisut käsitellään siististi lokiin keskeyttämättä julkaisuprosessia.
 - **Hallintalomake ja asetukset (`KonsolifinWorkflowsSettingsForm`):**
   - Reitti `/admin/config/workflow/konsolifin-workflows` (oikeus: `administer konsolifin workflows`).
-  - Mahdollistaa Slack-ilmoitusten kytkemisen päälle/pois, API-avaimen/tokenin syöttämisen sekä oikoluku-, uutis- ja julkaisukanavien määrittämisen erikseen.
+  - Mahdollistaa Slack-ilmoitusten kytkemisen päälle/pois, API-avaimen/tokenin syöttämisen sekä oikoluku-, uutis- ja yleisen kanavan määrittämisen erikseen.
   - Sisältää painikkeen testi-ilmoituksen lähettämiseen suoraan hallintakäyttöliittymästä.
 - **Yksikkötestit (`tests/src/Unit`):**
   - `WorkflowPublicationManagerTest`: Kattaa julkaisutilojen logiikan, julkaisuaikaleiman päivityksen vain sallituissa tilasiirtymissä, vanhojen solmujen aikaleiman koskemattomuuden, ajastettujen siirtymien aikaleimojen selvityksen sekä oikolukukommenttien siivouksen ja UTF-8-eheyden (44 testiä).
-  - `SlackNotificationServiceTest`: Kattaa viestin lähetyksen Bot Tokenilla, webhoookeilla, virhetilanteet, author-täggäykset ja kanavareititykset (10 testiä).
-  - `WorkflowTransitionSubscriberTest`: Kattaa Oikoluku- ja julkaisutriggerit, ajastettujen tilojen ja samojen tilojen ohitukset (8 testiä).
+  - `SlackNotificationServiceTest`: Kattaa viestin lähetyksen Bot Tokenilla, webhookeilla, virhetilanteet, author-täggäykset, uusien luonnosten ilmoitukset ja työnkuluttomien tyyppien rajauksen, oikoluvun viestiketjun tallennuksen, jatkovastaukset (myös julkaisun jälkeen), duplikaattisuojan ja poiston sekä kanavareititykset (21 testiä).
+  - `WorkflowTransitionSubscriberTest`: Kattaa uuden luonnoksen, oikoluvun ja julkaisun triggerit, olemassa olevan sisällön palautuksen luonnokseksi sekä ajastettujen ja samojen tilojen ohitukset (11 testiä).
 
 ---
 

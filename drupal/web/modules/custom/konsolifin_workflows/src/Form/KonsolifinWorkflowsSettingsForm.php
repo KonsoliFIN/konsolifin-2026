@@ -80,21 +80,21 @@ class KonsolifinWorkflowsSettingsForm extends ConfigFormBase {
     $form['channels']['channel_oikoluku'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Oikoluvun kanava'),
-      '#description' => $this->t('Kanava sisällöille, jotka siirtyvät Oikoluku-tilaan (<code>yleinen_julkaisuputki_oikoluettavana</code>). Esim. <code>#oikoluku</code> tai kanava-ID (esim. <code>C0123456789</code>) tai kanavakohtainen webhook-osoite.'),
+      '#description' => $this->t('Kanava sisällöille, jotka siirtyvät Oikoluku-tilaan (<code>yleinen_julkaisuputki_oikoluettavana</code>). Ensimmäisen siirron jälkeen saman sisällön myöhemmät tallennukset (myös julkaisun jälkeen) lähetetään vastauksina samaan viestiketjuun (vaatii Slack Bot Tokenin). Esim. <code>#oikoluku</code> tai kanava-ID (esim. <code>C0123456789</code>).'),
       '#default_value' => $config->get('channel_oikoluku') ?? '',
     ];
 
     $form['channels']['channel_news_published'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Julkaistujen uutisten kanava'),
-      '#description' => $this->t('Kanava julkaistuille uutisille (<code>uutisputki_julkaistu</code>). Esim. <code>#uutiset</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
+      '#title' => $this->t('Uutisten kanava'),
+      '#description' => $this->t('Kanava uusille uutisluonnoksille (<code>uutisputki_tyon_alla</code>) ja julkaistuille uutisille (<code>uutisputki_julkaistu</code>). Esim. <code>#uutiset</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
       '#default_value' => $config->get('channel_news_published') ?? '',
     ];
 
     $form['channels']['channel_other_published'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Muiden julkaistujen sisältöjen kanava'),
-      '#description' => $this->t('Kanava muille julkaistuille sisällöille, kuten artikkeleille ja arvosteluille (<code>yleinen_julkaisuputki_julkaistu</code>). Esim. <code>#julkaisut</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
+      '#title' => $this->t('Yleinen kanava (muut sisällöt)'),
+      '#description' => $this->t('Kanava muiden työnkulullisten sisältötyyppien (esim. artikkelit ja arvostelut) uusille luonnoksille (<code>yleinen_julkaisuputki_tyon_alla</code>) sekä julkaistuille sisällöille (<code>yleinen_julkaisuputki_julkaistu</code>). Esim. <code>#julkaisut</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
       '#default_value' => $config->get('channel_other_published') ?? '',
     ];
 
