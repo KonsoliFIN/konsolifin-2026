@@ -394,4 +394,176 @@ class SlackNotificationServiceTest extends TestCase {
     $this->assertTrue($service->notifyPublished($node));
   }
 
+  /**
+   * Tests notifyNewDraft routing uutinen to the news channel.
+   */
+  public function testNotifyNewDraftRoutesNewsToNewsChannel(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_news_published' => '#kf-uutiset',
+      'channel_other_published' => '#kf-yleinen',
+    ]);
+
+    $user = $this->createMock(UserInterface::class);
+    $user->method('hasField')->with('field_slack_id')->willReturn(TRUE);
+    $slackField = $this->createMock(FieldItemListInterface::class);
+    $slackField->method('isEmpty')->willReturn(FALSE);
+    $slackField->method('getString')->willReturn('U99887766');
+    $user->method('get')->with('field_slack_id')->willReturn($slackField);
+
+    $nodeType = $this->createMock(ConfigEntityInterface::class);
+    $nodeType->method('label')->willReturn('Uutinen');
+    $this->nodeTypeStorage->method('load')->with('uutinen')->willReturn($nodeType);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('getTitle')->willReturn('GTA VI julkaisupäivä paljastettu');
+    $node->method('bundle')->willReturn('uutinen');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', FALSE],
+      ['field_tyonkulku_uutinen', TRUE],
+    ]);
+    $node->method('getOwner')->willReturn($user);
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          $json = $options['json'];
+          return $json['channel'] === '#kf-uutiset'
+            && str_contains($json['text'], 'GTA VI julkaisupäivä paljastettu')
+            && str_contains($json['text'], '<@U99887766>')
+            && str_contains($json['text'], 'Uutinen')
+            && $json['blocks'][0]['text']['text'] === '✍️ Uusi luonnos työn alla';
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+    );
+
+    $this->assertTrue($service->notifyNewDraft($node));
+  }
+
+  /**
+   * Tests notifyNewDraft routing other workflow content types to general channel.
+   */
+  public function testNotifyNewDraftRoutesOtherContentToGeneralChannel(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_news_published' => '#kf-uutiset',
+      'channel_other_published' => '#kf-yleinen',
+    ]);
+
+    $user = $this->createMock(UserInterface::class);
+    $user->method('hasField')->with('field_slack_id')->willReturn(FALSE);
+    $user->method('getDisplayName')->willReturn('Teppo Testaaja');
+
+    $nodeType = $this->createMock(ConfigEntityInterface::class);
+    $nodeType->method('label')->willReturn('Peliarvostelu');
+    $this->nodeTypeStorage->method('load')->with('peliarvostelu')->willReturn($nodeType);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('getTitle')->willReturn('Metroid Prime 4 -arvostelu');
+    $node->method('bundle')->willReturn('peliarvostelu');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', TRUE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+    $node->method('getOwner')->willReturn($user);
+    $node->method('hasLinkTemplate')->willReturn(FALSE);
+
+    $this->httpClient->expects($this->once())
+      ->method('request')
+      ->with(
+        'POST',
+        'https://slack.com/api/chat.postMessage',
+        $this->callback(function ($options) {
+          $json = $options['json'];
+          return $json['channel'] === '#kf-yleinen'
+            && str_contains($json['text'], 'Metroid Prime 4 -arvostelu')
+            && str_contains($json['text'], 'Teppo Testaaja')
+            && str_contains($json['text'], 'Peliarvostelu');
+        })
+      )
+      ->willReturn(new Response(200, [], json_encode(['ok' => TRUE])));
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+    );
+
+    $this->assertTrue($service->notifyNewDraft($node));
+  }
+
+  /**
+   * Tests notifyNewDraft excludes content types without a workflow field.
+   */
+  public function testNotifyNewDraftExcludesContentWithoutWorkflow(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_news_published' => '#kf-uutiset',
+      'channel_other_published' => '#kf-yleinen',
+    ]);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('bundle')->willReturn('page');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', FALSE],
+      ['field_tyonkulku_uutinen', FALSE],
+    ]);
+
+    $this->httpClient->expects($this->never())->method('request');
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+    );
+
+    $this->assertFalse($service->notifyNewDraft($node));
+  }
+
+  /**
+   * Tests notifyNewDraft skips gracefully when target channel is empty.
+   */
+  public function testNotifyNewDraftSkipsWhenChannelNotConfigured(): void {
+    $this->configureSettings([
+      'slack_enabled' => TRUE,
+      'slack_api_token' => 'xoxb-test',
+      'channel_news_published' => '',
+      'channel_other_published' => '',
+    ]);
+
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('bundle')->willReturn('uutinen');
+    $node->method('hasField')->willReturnMap([
+      ['field_tyonkulku', FALSE],
+      ['field_tyonkulku_uutinen', TRUE],
+    ]);
+
+    $this->httpClient->expects($this->never())->method('request');
+
+    $service = new SlackNotificationService(
+      $this->httpClient,
+      $this->configFactory,
+      $this->loggerFactory,
+      $this->entityTypeManager,
+    );
+
+    $this->assertFalse($service->notifyNewDraft($node));
+  }
+
 }

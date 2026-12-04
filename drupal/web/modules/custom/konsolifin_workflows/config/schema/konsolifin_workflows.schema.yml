@@ -13,7 +13,7 @@ konsolifin_workflows.settings:
       label: 'Channel for Oikoluku'
     channel_news_published:
       type: string
-      label: 'Channel for published news'
+      label: 'Channel for news (new drafts and published)'
     channel_other_published:
       type: string
-      label: 'Channel for other published content'
+      label: 'General channel for other content (new drafts and published)'

@@ -59,6 +59,52 @@ class WorkflowTransitionSubscriberTest extends TestCase {
   }
 
   /**
+   * Tests that creating a new general workflow draft triggers notifyNewDraft.
+   */
+  public function testCreationToGeneralDraftTriggersNotifyNewDraft(): void {
+    $node = $this->createMock(NodeInterface::class);
+    $event = $this->createMockEvent(
+      $node,
+      WorkflowTransitionSubscriber::STATE_GENERAL_CREATION,
+      WorkflowTransitionSubscriber::STATE_GENERAL_DRAFT,
+      FALSE
+    );
+
+    $this->slackNotificationService->expects($this->once())
+      ->method('notifyNewDraft')
+      ->with($node);
+    $this->slackNotificationService->expects($this->never())
+      ->method('notifyOikoluku');
+    $this->slackNotificationService->expects($this->never())
+      ->method('notifyPublished');
+
+    $this->subscriber->onPostTransition($event);
+  }
+
+  /**
+   * Tests that creating a new news workflow draft triggers notifyNewDraft.
+   */
+  public function testCreationToNewsDraftTriggersNotifyNewDraft(): void {
+    $node = $this->createMock(NodeInterface::class);
+    $event = $this->createMockEvent(
+      $node,
+      WorkflowTransitionSubscriber::STATE_NEWS_CREATION,
+      WorkflowTransitionSubscriber::STATE_NEWS_DRAFT,
+      FALSE
+    );
+
+    $this->slackNotificationService->expects($this->once())
+      ->method('notifyNewDraft')
+      ->with($node);
+    $this->slackNotificationService->expects($this->never())
+      ->method('notifyOikoluku');
+    $this->slackNotificationService->expects($this->never())
+      ->method('notifyPublished');
+
+    $this->subscriber->onPostTransition($event);
+  }
+
+  /**
    * Tests that transition to Oikoluku triggers notifyOikoluku.
    */
   public function testTransitionToOikolukuTriggersNotify(): void {
@@ -73,6 +119,8 @@ class WorkflowTransitionSubscriberTest extends TestCase {
     $this->slackNotificationService->expects($this->once())
       ->method('notifyOikoluku')
       ->with($node);
+    $this->slackNotificationService->expects($this->never())
+      ->method('notifyNewDraft');
     $this->slackNotificationService->expects($this->never())
       ->method('notifyPublished');
 
@@ -95,6 +143,8 @@ class WorkflowTransitionSubscriberTest extends TestCase {
       ->method('notifyPublished')
       ->with($node);
     $this->slackNotificationService->expects($this->never())
+      ->method('notifyNewDraft');
+    $this->slackNotificationService->expects($this->never())
       ->method('notifyOikoluku');
 
     $this->subscriber->onPostTransition($event);
@@ -116,6 +166,8 @@ class WorkflowTransitionSubscriberTest extends TestCase {
       ->method('notifyPublished')
       ->with($node);
     $this->slackNotificationService->expects($this->never())
+      ->method('notifyNewDraft');
+    $this->slackNotificationService->expects($this->never())
       ->method('notifyOikoluku');
 
     $this->subscriber->onPostTransition($event);
@@ -133,6 +185,7 @@ class WorkflowTransitionSubscriberTest extends TestCase {
       TRUE // scheduled!
     );
 
+    $this->slackNotificationService->expects($this->never())->method('notifyNewDraft');
     $this->slackNotificationService->expects($this->never())->method('notifyOikoluku');
     $this->slackNotificationService->expects($this->never())->method('notifyPublished');
 
@@ -151,6 +204,7 @@ class WorkflowTransitionSubscriberTest extends TestCase {
       FALSE
     );
 
+    $this->slackNotificationService->expects($this->never())->method('notifyNewDraft');
     $this->slackNotificationService->expects($this->never())->method('notifyOikoluku');
     $this->slackNotificationService->expects($this->never())->method('notifyPublished');
 
@@ -158,17 +212,37 @@ class WorkflowTransitionSubscriberTest extends TestCase {
   }
 
   /**
-   * Tests that transitions to other intermediate states (e.g. tyon_alla) are ignored.
+   * Tests that returning an existing node back to draft does not notify as new.
+   */
+  public function testReturningToDraftFromExistingStateIsIgnored(): void {
+    $node = $this->createMock(NodeInterface::class);
+    $event = $this->createMockEvent(
+      $node,
+      WorkflowTransitionSubscriber::STATE_OIKOLUETTAVANA,
+      WorkflowTransitionSubscriber::STATE_GENERAL_DRAFT,
+      FALSE
+    );
+
+    $this->slackNotificationService->expects($this->never())->method('notifyNewDraft');
+    $this->slackNotificationService->expects($this->never())->method('notifyOikoluku');
+    $this->slackNotificationService->expects($this->never())->method('notifyPublished');
+
+    $this->subscriber->onPostTransition($event);
+  }
+
+  /**
+   * Tests that transitions to other intermediate states (e.g. julkaisematta) are ignored.
    */
   public function testOtherTransitionsAreIgnored(): void {
     $node = $this->createMock(NodeInterface::class);
     $event = $this->createMockEvent(
       $node,
-      'yleinen_julkaisuputki_creation',
-      'yleinen_julkaisuputki_tyon_alla',
+      WorkflowTransitionSubscriber::STATE_OIKOLUETTAVANA,
+      'yleinen_julkaisuputki_julkaisematta',
       FALSE
     );
 
+    $this->slackNotificationService->expects($this->never())->method('notifyNewDraft');
     $this->slackNotificationService->expects($this->never())->method('notifyOikoluku');
     $this->slackNotificationService->expects($this->never())->method('notifyPublished');
 
@@ -187,6 +261,7 @@ class WorkflowTransitionSubscriberTest extends TestCase {
       FALSE
     );
 
+    $this->slackNotificationService->expects($this->never())->method('notifyNewDraft');
     $this->slackNotificationService->expects($this->never())->method('notifyOikoluku');
     $this->slackNotificationService->expects($this->never())->method('notifyPublished');
 

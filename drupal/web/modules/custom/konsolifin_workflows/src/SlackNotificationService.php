@@ -145,6 +145,101 @@ class SlackNotificationService {
   }
 
   /**
+   * Notifies the configured Slack channel that a new draft node was created.
+   *
+   * Routes news (uutinen) to channel_news_published and other workflow content
+   * to channel_other_published. Content types without a workflow field are
+   * excluded.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   The node entity.
+   *
+   * @return bool
+   *   TRUE if notification was sent, FALSE otherwise.
+   */
+  public function notifyNewDraft(NodeInterface $node): bool {
+    $hasWorkflow = $node->hasField(WorkflowPublicationManager::FIELD_GENERAL)
+      || $node->hasField(WorkflowPublicationManager::FIELD_NEWS);
+    if (!$hasWorkflow) {
+      return FALSE;
+    }
+
+    $config = $this->configFactory->get('konsolifin_workflows.settings');
+    $isNews = ($node->bundle() === 'uutinen') || $node->hasField(WorkflowPublicationManager::FIELD_NEWS);
+
+    $channel = $isNews
+      ? trim((string) $config->get('channel_news_published'))
+      : trim((string) $config->get('channel_other_published'));
+
+    if (empty($channel)) {
+      $this->logger->info('New draft Slack notification skipped: channel is not configured for @type.', [
+        '@type' => $isNews ? 'news' : 'other content',
+      ]);
+      return FALSE;
+    }
+
+    $title = $node->getTitle();
+    $bundleLabel = $this->getBundleLabel($node);
+    $author = $this->formatAuthor($node);
+    $viewUrl = $this->getNodeUrl($node, 'canonical');
+    $editUrl = $this->getNodeUrl($node, 'edit-form');
+
+    $titleLink = $viewUrl ? "<{$viewUrl}|{$title}>" : $title;
+    $text = "✍️ *Uusi luonnos työn alla:* {$titleLink} ({$bundleLabel})\n• *Kirjoittaja:* {$author}";
+    if ($editUrl) {
+      $text .= "\n• *Toiminto:* <{$editUrl}|Avaa muokkauslomake>";
+    }
+
+    $blocks = [
+      [
+        'type' => 'header',
+        'text' => [
+          'type' => 'plain_text',
+          'text' => '✍️ Uusi luonnos työn alla',
+          'emoji' => TRUE,
+        ],
+      ],
+      [
+        'type' => 'section',
+        'fields' => [
+          [
+            'type' => 'mrkdwn',
+            'text' => "*Otsikko:*\n{$titleLink}",
+          ],
+          [
+            'type' => 'mrkdwn',
+            'text' => "*Tyyppi:*\n{$bundleLabel}",
+          ],
+          [
+            'type' => 'mrkdwn',
+            'text' => "*Kirjoittaja:*\n{$author}",
+          ],
+        ],
+      ],
+    ];
+
+    if ($editUrl) {
+      $blocks[] = [
+        'type' => 'actions',
+        'elements' => [
+          [
+            'type' => 'button',
+            'text' => [
+              'type' => 'plain_text',
+              'text' => 'Avaa luonnos ✏️',
+              'emoji' => TRUE,
+            ],
+            'url' => $editUrl,
+            'action_id' => 'open_draft_edit_form',
+          ],
+        ],
+      ];
+    }
+
+    return $this->sendMessage($channel, $text, $blocks);
+  }
+
+  /**
    * Notifies the configured proofreading channel that a node moved to Oikoluku.
    *
    * @param \Drupal\node\NodeInterface $node

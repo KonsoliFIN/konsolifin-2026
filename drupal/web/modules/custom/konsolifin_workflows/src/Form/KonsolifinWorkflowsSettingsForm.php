@@ -86,15 +86,15 @@ class KonsolifinWorkflowsSettingsForm extends ConfigFormBase {
 
     $form['channels']['channel_news_published'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Julkaistujen uutisten kanava'),
-      '#description' => $this->t('Kanava julkaistuille uutisille (<code>uutisputki_julkaistu</code>). Esim. <code>#uutiset</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
+      '#title' => $this->t('Uutisten kanava'),
+      '#description' => $this->t('Kanava uusille uutisluonnoksille (<code>uutisputki_tyon_alla</code>) ja julkaistuille uutisille (<code>uutisputki_julkaistu</code>). Esim. <code>#uutiset</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
       '#default_value' => $config->get('channel_news_published') ?? '',
     ];
 
     $form['channels']['channel_other_published'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Muiden julkaistujen sisältöjen kanava'),
-      '#description' => $this->t('Kanava muille julkaistuille sisällöille, kuten artikkeleille ja arvosteluille (<code>yleinen_julkaisuputki_julkaistu</code>). Esim. <code>#julkaisut</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
+      '#title' => $this->t('Yleinen kanava (muut sisällöt)'),
+      '#description' => $this->t('Kanava muiden työnkulullisten sisältötyyppien (esim. artikkelit ja arvostelut) uusille luonnoksille (<code>yleinen_julkaisuputki_tyon_alla</code>) sekä julkaistuille sisällöille (<code>yleinen_julkaisuputki_julkaistu</code>). Esim. <code>#julkaisut</code> tai kanava-ID tai kanavakohtainen webhook-osoite.'),
       '#default_value' => $config->get('channel_other_published') ?? '',
     ];
 

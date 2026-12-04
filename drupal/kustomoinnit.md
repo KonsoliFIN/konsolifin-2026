@@ -308,19 +308,23 @@ Tähän on dokumentoitu kaikki erityisesti KonsoliFINiä varten luodut custom-mo
   - Piilottaa Drupalin oletusarvoisen "Julkaistu" -valintaruudun (`$form['status']['#access'] = FALSE`) kaikilta sisältötyypeiltä, joissa on työnkulkukenttä, jotta käyttäjät eivät vahingossa ohita työnkulun tilaan perustuvaa julkaisulogiikkaa.
 - **Slack-ilmoituspalvelu ja triggerit (`SlackNotificationService`, `WorkflowTransitionSubscriber`):**
   - Kuuntelee työnkulun tapahtumaa `WorkflowEvents::POST_TRANSITION`.
+  - **Uuden luonnoksen triggeri:** Kun työnkulullinen sisältö luodaan uutena luonnoksena (*Creation* &rarr; *Työn alla*, eli `uutisputki_creation` &rarr; `uutisputki_tyon_alla` tai `yleinen_julkaisuputki_creation` &rarr; `yleinen_julkaisuputki_tyon_alla`):
+    - Uutisille (`uutinen` / `uutisputki`) ilmoitus reititetään uutiskanavalle (`channel_news_published`).
+    - Muille työnkulullisille sisältötyypeille (artikkelit, arviot, blogit ym.) ilmoitus reititetään yleiselle kanavalle (`channel_other_published`).
+    - Sisältötyypit, joihin ei ole kytketty työnkulkua (esim. `page`, `julkaisu`, `podcast`, `video`), jäävät automaattisesti ilmoitusten ulkopuolelle.
   - **Oikolukutriggeri:** Kun sisältö siirtyy tilaan *Oikoluettavana* (`yleinen_julkaisuputki_oikoluettavana`), lähetetään ilmoitus määritetylle oikoluvun Slack-kanavalle (`channel_oikoluku`) linkkeineen ja kirjoittajatietoineen (täggää kirjoittajan käyttäjätililtä löytyvän `field_slack_id`-tunnuksen muodossa `<@ID>`).
   - **Julkaisutriggeri:** Kun sisältö siirtyy tilaan *Julkaistu* (`yleinen_julkaisuputki_julkaistu` tai `uutisputki_julkaistu`):
     - Uutisille (`uutinen` / `uutisputki`) ilmoitus reititetään uutiskanavalle (`channel_news_published`).
-    - Muille sisältötyypeille (artikkelit, arviot ym.) ilmoitus reititetään toiselle kanavalle (`channel_other_published`).
+    - Muille sisältötyypeille (artikkelit, arviot ym.) ilmoitus reititetään yleiselle kanavalle (`channel_other_published`).
   - Tukee sekä Slack Bot User OAuth Tokeneita (`xoxb-...` `chat.postMessage`-rajapinnalla) että suoria Incoming Webhook -osoitteita. Virheet ja aikakatkaisut käsitellään siististi lokiin keskeyttämättä julkaisuprosessia.
 - **Hallintalomake ja asetukset (`KonsolifinWorkflowsSettingsForm`):**
   - Reitti `/admin/config/workflow/konsolifin-workflows` (oikeus: `administer konsolifin workflows`).
-  - Mahdollistaa Slack-ilmoitusten kytkemisen päälle/pois, API-avaimen/tokenin syöttämisen sekä oikoluku-, uutis- ja julkaisukanavien määrittämisen erikseen.
+  - Mahdollistaa Slack-ilmoitusten kytkemisen päälle/pois, API-avaimen/tokenin syöttämisen sekä oikoluku-, uutis- ja yleisen kanavan määrittämisen erikseen.
   - Sisältää painikkeen testi-ilmoituksen lähettämiseen suoraan hallintakäyttöliittymästä.
 - **Yksikkötestit (`tests/src/Unit`):**
   - `WorkflowPublicationManagerTest`: Kattaa julkaisutilojen logiikan, julkaisuaikaleiman päivityksen vain sallituissa tilasiirtymissä, vanhojen solmujen aikaleiman koskemattomuuden, ajastettujen siirtymien aikaleimojen selvityksen sekä oikolukukommenttien siivouksen ja UTF-8-eheyden (44 testiä).
-  - `SlackNotificationServiceTest`: Kattaa viestin lähetyksen Bot Tokenilla, webhoookeilla, virhetilanteet, author-täggäykset ja kanavareititykset (10 testiä).
-  - `WorkflowTransitionSubscriberTest`: Kattaa Oikoluku- ja julkaisutriggerit, ajastettujen tilojen ja samojen tilojen ohitukset (8 testiä).
+  - `SlackNotificationServiceTest`: Kattaa viestin lähetyksen Bot Tokenilla, webhookeilla, virhetilanteet, author-täggäykset, uusien luonnosten ilmoitukset ja työnkuluttomien tyyppien rajauksen sekä kanavareititykset (14 testiä).
+  - `WorkflowTransitionSubscriberTest`: Kattaa uuden luonnoksen, oikoluvun ja julkaisun triggerit, olemassa olevan sisällön palautuksen luonnokseksi sekä ajastettujen ja samojen tilojen ohitukset (11 testiä).
 
 ---
 
