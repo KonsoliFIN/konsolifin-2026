@@ -7,7 +7,6 @@ dependencies:
   module:
     - comment
     - filter
-    - matomo
     - media
     - search
     - search_autocomplete
@@ -25,7 +24,6 @@ permissions:
   - 'access user profiles'
   - 'change own username'
   - 'edit own comments'
-  - 'opt-in or out of matomo tracking'
   - 'post comments'
   - 'search content'
   - 'skip comment approval'
