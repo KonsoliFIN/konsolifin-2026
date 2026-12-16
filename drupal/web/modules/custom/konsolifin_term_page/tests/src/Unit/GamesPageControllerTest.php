@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\konsolifin_term_page\Unit;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -18,7 +19,7 @@ use Drupal\Core\Routing\UrlGeneratorInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\date_ish\DateIshHelper;
 use Drupal\konsolifin_term_page\Controller\GamesPageController;
-use Drupal\konsolifin_term_page\MatomoService;
+use Drupal\konsolifin_term_page\GoogleAnalyticsService;
 use Drupal\node\NodeInterface;
 use GuzzleHttp\ClientInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -221,24 +222,25 @@ class GamesPageControllerTest extends TestCase {
     $entityTypeManagerMock = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManagerMock->method('getStorage')->willReturn($termStorageMock);
 
-    // Build a minimal MatomoService stub.
+    // Build a minimal GoogleAnalyticsService stub.
     $loggerMock = $this->createStub(LoggerChannelInterface::class);
     $loggerFactoryMock = $this->createStub(LoggerChannelFactoryInterface::class);
     $loggerFactoryMock->method('get')->willReturn($loggerMock);
     $httpClientMock = $this->createStub(ClientInterface::class);
-    $matomoConfigMock = $this->createStub(ImmutableConfig::class);
-    $matomoConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
-    $matomoConfigFactoryMock->method('get')->willReturn($matomoConfigMock);
+    $gaConfigMock = $this->createStub(ImmutableConfig::class);
+    $gaConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
+    $gaConfigFactoryMock->method('get')->willReturn($gaConfigMock);
 
-    $matomoService = new MatomoService(
+    $googleAnalyticsService = new GoogleAnalyticsService(
       $httpClientMock,
       $entityTypeManagerMock,
-      $matomoConfigFactoryMock,
+      $gaConfigFactoryMock,
       $loggerFactoryMock,
+      $this->createStub(CacheBackendInterface::class),
     );
 
     // Instantiate the controller.
-    $controller = new GamesPageController($matomoService);
+    $controller = new GamesPageController($googleAnalyticsService);
 
     // Inject the configFactory via reflection (ControllerBase uses $this->configFactory).
     $reflection = new \ReflectionProperty($controller, 'configFactory');
@@ -504,24 +506,25 @@ class GamesPageControllerTest extends TestCase {
       },
     );
 
-    // Build minimal MatomoService stub.
+    // Build minimal GoogleAnalyticsService stub.
     $loggerMock = $this->createStub(LoggerChannelInterface::class);
     $loggerFactoryMock = $this->createStub(LoggerChannelFactoryInterface::class);
     $loggerFactoryMock->method('get')->willReturn($loggerMock);
     $httpClientMock = $this->createStub(ClientInterface::class);
-    $matomoConfigMock = $this->createStub(ImmutableConfig::class);
-    $matomoConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
-    $matomoConfigFactoryMock->method('get')->willReturn($matomoConfigMock);
+    $gaConfigMock = $this->createStub(ImmutableConfig::class);
+    $gaConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
+    $gaConfigFactoryMock->method('get')->willReturn($gaConfigMock);
 
-    $matomoService = new MatomoService(
+    $googleAnalyticsService = new GoogleAnalyticsService(
       $httpClientMock,
       $entityTypeManagerMock,
-      $matomoConfigFactoryMock,
+      $gaConfigFactoryMock,
       $loggerFactoryMock,
+      $this->createStub(CacheBackendInterface::class),
     );
 
     // Instantiate the controller.
-    $controller = new GamesPageController($matomoService);
+    $controller = new GamesPageController($googleAnalyticsService);
 
     // Inject the entityTypeManager via reflection.
     $etmReflection = new \ReflectionProperty($controller, 'entityTypeManager');
@@ -677,18 +680,19 @@ class GamesPageControllerTest extends TestCase {
     $loggerFactoryMock = $this->createStub(LoggerChannelFactoryInterface::class);
     $loggerFactoryMock->method('get')->willReturn($loggerMock);
     $httpClientMock = $this->createStub(ClientInterface::class);
-    $matomoConfigMock = $this->createStub(ImmutableConfig::class);
-    $matomoConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
-    $matomoConfigFactoryMock->method('get')->willReturn($matomoConfigMock);
+    $gaConfigMock = $this->createStub(ImmutableConfig::class);
+    $gaConfigFactoryMock = $this->createStub(ConfigFactoryInterface::class);
+    $gaConfigFactoryMock->method('get')->willReturn($gaConfigMock);
 
-    $matomoService = new MatomoService(
+    $googleAnalyticsService = new GoogleAnalyticsService(
       $httpClientMock,
       $entityTypeManagerMock,
-      $matomoConfigFactoryMock,
+      $gaConfigFactoryMock,
       $loggerFactoryMock,
+      $this->createStub(CacheBackendInterface::class),
     );
 
-    $controller = new GamesPageController($matomoService);
+    $controller = new GamesPageController($googleAnalyticsService);
 
     $reflection = new \ReflectionProperty($controller, 'configFactory');
     $reflection->setAccessible(TRUE);

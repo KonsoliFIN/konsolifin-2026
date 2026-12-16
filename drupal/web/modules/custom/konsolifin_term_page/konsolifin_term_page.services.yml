@@ -1,8 +1,9 @@
 services:
-  konsolifin_term_page.matomo_service:
-    class: Drupal\konsolifin_term_page\MatomoService
+  konsolifin_term_page.google_analytics_service:
+    class: Drupal\konsolifin_term_page\GoogleAnalyticsService
     arguments:
       - '@http_client'
       - '@entity_type.manager'
       - '@config.factory'
       - '@logger.factory'
+      - '@cache.default'

@@ -1,5 +1,7 @@
 top_game_1: null
 top_game_2: null
 top_game_3: null
-matomo_api_url: ''
-matomo_auth_token: ''
+ga_property_id: ''
+ga_thread_dimension: ''
+ga_service_account_key: ''
+ga_date_range_days: 7

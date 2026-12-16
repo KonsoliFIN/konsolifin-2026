@@ -213,14 +213,15 @@ Tähän on dokumentoitu kaikki erityisesti KonsoliFINiä varten luodut custom-mo
 - **Pinnalla juuri nyt (Top Games):** Ylläpidon valitsemat 3 nostopeliä suurine kuvituskuvineen (`field_hero_kuva`, kuvaformaatti `large`).
 - **Pelien haku (`GamesPageSearchForm`):** Autocomplete-hakukenttä `peli`-sanastoon, joka ohjaa käyttäjän suoraan valitun pelin sivulle.
 - **Tulevat julkaisut:** 10 seuraavaksi julkaistavaa peliä aikajärjestyksessä (`julkaisuajankohta.stored_date >= tänään`).
-- **Puhutuimmat pelit (`MatomoService`):**
-  - Hakee Matomo Analytics API:n kautta eniten näyttökertoja saaneet foorumiketjut.
-  - Eristää ketju-ID:n URL-tunnisteesta ja yhdistää sen Drupalin `peli`-termeihin `field_forum_ketju`-kentän kautta.
+- **Puhutuimmat pelit (`GoogleAnalyticsService`):**
+  - Hakee Google Analytics 4 Data API:n (`runReport`) kautta eniten näyttökertoja (`screenPageViews`) saaneet foorumiketjut valitulta ajanjaksolta.
+  - Ketju-ID luetaan suoraan GA:n mukautetusta dimensiosta, ja se yhdistetään Drupalin `peli`-termeihin `field_forum_ketju`-kentän kautta.
+  - Autentikointi tehdään palvelutilin JSON-avaimella (JWT → OAuth-token, joka välimuistitetaan `cache.default`-taustaan). Palvelutilillä on oltava GA4-propertyyn vähintään Viewer-oikeus.
   - Esittää listan peleistä, joista foorumilla keskustellaan eniten.
 - **Ylläpitoasetukset (`GamesPageSettingsForm`):**
   - Hallintasivu polussa `/admin/config/konsolifin/games-page` (valikossa *KonsoliFIN*).
-  - Mahdollistaa nostopelien (Top game 1–3) valinnan sekä Matomo API -osoitteen ja autentikointitokenin konfiguroinnin.
-- **Yksikkötestit:** `FranchiseHandlerTest`, `GamesPageControllerTest`, `MatomoServiceTest`.
+  - Mahdollistaa nostopelien (Top game 1–3) valinnan sekä Google Analyticsin asetukset: GA4-propertyn numeerinen ID, ketju-ID-dimension API-nimi (esim. `customEvent:thread_id`), aikaväli päivinä ja palvelutilin JSON-avain.
+- **Yksikkötestit:** `FranchiseHandlerTest`, `GamesPageControllerTest`, `GoogleAnalyticsServiceTest`.
 
 ---
 
