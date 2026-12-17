@@ -7,6 +7,6 @@ konsolifin_term_page.admin_config_konsolifin:
 
 konsolifin_term_page.games_page_settings:
   title: 'Games Page Settings'
-  description: 'Configure the games page: top games, Matomo API settings.'
+  description: 'Configure the games page: top games, Google Analytics settings.'
   route_name: konsolifin_term_page.games_page_settings
   parent: konsolifin_term_page.admin_config_konsolifin

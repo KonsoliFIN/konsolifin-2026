@@ -1,3 +1,6 @@
 .kiro
 docker
 **/node_modules/
+
+# Database dumps made by deploy.sh --backup
+/backups/

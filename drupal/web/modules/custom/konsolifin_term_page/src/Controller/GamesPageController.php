@@ -8,7 +8,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\date_ish\DateIshHelper;
-use Drupal\konsolifin_term_page\MatomoService;
+use Drupal\konsolifin_term_page\GoogleAnalyticsService;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -21,14 +21,14 @@ class GamesPageController extends ControllerBase {
   /**
    * Constructs a GamesPageController object.
    *
-   * @param \Drupal\konsolifin_term_page\MatomoService $matomoService
-   *   The Matomo analytics service.
+   * @param \Drupal\konsolifin_term_page\GoogleAnalyticsService $googleAnalyticsService
+   *   The Google Analytics service.
    * @param \Drupal\Core\Session\AccountInterface|null $currentUser
    *   The current user account.
    */
   public function __construct(
-    #[Autowire(service: 'konsolifin_term_page.matomo_service')]
-    protected readonly MatomoService $matomoService,
+    #[Autowire(service: 'konsolifin_term_page.google_analytics_service')]
+    protected readonly GoogleAnalyticsService $googleAnalyticsService,
     ?AccountInterface $currentUser = NULL,
   ) {
     $this->currentUser = $currentUser;
@@ -39,7 +39,7 @@ class GamesPageController extends ControllerBase {
    */
   public static function create(ContainerInterface $container): static {
     return new static(
-      $container->get('konsolifin_term_page.matomo_service'),
+      $container->get('konsolifin_term_page.google_analytics_service'),
       $container->get('current_user'),
     );
   }
@@ -53,18 +53,14 @@ class GamesPageController extends ControllerBase {
   public function build(): array {
     $topGames         = $this->buildTopGames();
     $upcomingReleases = $this->buildUpcomingReleases();
-    $mostDiscussed    = $this->matomoService->getMostDiscussedGames();
+    $mostDiscussed    = $this->googleAnalyticsService->getMostDiscussedGames();
     $searchForm       = $this->formBuilder()->getForm('Drupal\konsolifin_term_page\Form\GamesPageSearchForm');
 
-    // Determine if there was a Matomo error (empty result likely means error).
+    // Determine if there was a Google Analytics error (empty result likely
+    // means error).
     $mostDiscussedError = NULL;
-    if (empty($mostDiscussed)) {
-      $config    = $this->config('konsolifin_term_page.games_page_settings');
-      $apiUrl    = $config->get('matomo_api_url');
-      $authToken = $config->get('matomo_auth_token');
-      if (! empty($apiUrl) && ! empty($authToken)) {
-        $mostDiscussedError = $this->t('Most discussed games data is temporarily unavailable.');
-      }
+    if (empty($mostDiscussed) && $this->googleAnalyticsService->isConfigured()) {
+      $mostDiscussedError = $this->t('Most discussed games data is temporarily unavailable.');
     }
 
     $adminUrl = NULL;

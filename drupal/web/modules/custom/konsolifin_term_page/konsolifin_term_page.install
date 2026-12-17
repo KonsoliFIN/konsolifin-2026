@@ -1,0 +1,23 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for konsolifin_term_page.
+ */
+
+declare (strict_types = 1);
+
+/**
+ * Replace Matomo settings with Google Analytics settings.
+ */
+function konsolifin_term_page_update_10001(): void {
+  $config = \Drupal::configFactory()->getEditable('konsolifin_term_page.games_page_settings');
+  $config->clear('matomo_api_url')
+    ->clear('matomo_auth_token');
+  foreach (['ga_property_id' => '', 'ga_thread_dimension' => '', 'ga_service_account_key' => '', 'ga_date_range_days' => 7] as $key => $default) {
+    if ($config->get($key) === NULL) {
+      $config->set($key, $default);
+    }
+  }
+  $config->save();
+}
