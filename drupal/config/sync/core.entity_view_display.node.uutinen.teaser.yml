@@ -21,7 +21,7 @@ dependencies:
     - node.type.uutinen
   module:
     - media
-    - text
+    - text_with_summary
     - user
 id: node.uutinen.teaser
 targetEntityType: node

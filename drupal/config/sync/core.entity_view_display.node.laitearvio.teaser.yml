@@ -16,7 +16,7 @@ dependencies:
     - node.type.laitearvio
   module:
     - media
-    - text
+    - text_with_summary
     - user
 id: node.laitearvio.teaser
 targetEntityType: node

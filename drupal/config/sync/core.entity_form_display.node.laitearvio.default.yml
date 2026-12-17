@@ -18,6 +18,7 @@ dependencies:
     - media_library
     - path
     - text
+    - text_with_summary
     - workflow
 id: node.laitearvio.default
 targetEntityType: node

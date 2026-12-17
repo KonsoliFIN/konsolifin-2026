@@ -23,6 +23,7 @@ dependencies:
     - media_library
     - path
     - text
+    - text_with_summary
     - workflow
 id: node.blogi.default
 targetEntityType: node

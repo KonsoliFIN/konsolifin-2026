@@ -21,7 +21,7 @@ dependencies:
     - node.type.blogi
   module:
     - media
-    - text
+    - text_with_summary
     - user
 id: node.blogi.teaser
 targetEntityType: node

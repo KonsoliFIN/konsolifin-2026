@@ -20,6 +20,7 @@ bundle: user
 mode: compact
 content: {  }
 hidden:
+  created: true
   field_esittely: true
   field_kuva: true
   field_oikea_nimi: true

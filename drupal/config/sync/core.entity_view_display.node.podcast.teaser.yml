@@ -17,7 +17,7 @@ dependencies:
     - node.type.podcast
   module:
     - media
-    - text
+    - text_with_summary
     - user
 id: node.podcast.teaser
 targetEntityType: node

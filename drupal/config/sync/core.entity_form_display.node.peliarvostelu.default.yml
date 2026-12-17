@@ -26,6 +26,7 @@ dependencies:
     - path
     - term_reference_tree
     - text
+    - text_with_summary
     - workflow
 id: node.peliarvostelu.default
 targetEntityType: node

@@ -7,7 +7,7 @@ dependencies:
     - filter.format.full_html
     - node.type.julkaisu
   module:
-    - text
+    - text_with_summary
 id: node.julkaisu.body
 field_name: body
 entity_type: node

@@ -10,7 +10,7 @@ dependencies:
   module:
     - konsolifin_review_score
     - path
-    - text
+    - text_with_summary
 id: node.vierailija_arvostelu.default
 targetEntityType: node
 bundle: vierailija_arvostelu

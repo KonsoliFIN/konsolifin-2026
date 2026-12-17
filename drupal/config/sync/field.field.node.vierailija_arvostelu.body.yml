@@ -7,7 +7,7 @@ dependencies:
     - filter.format.basic_html
     - node.type.vierailija_arvostelu
   module:
-    - text
+    - text_with_summary
 id: node.vierailija_arvostelu.body
 field_name: body
 entity_type: node

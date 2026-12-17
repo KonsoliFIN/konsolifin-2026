@@ -7,7 +7,7 @@ dependencies:
     - field.field.node.historianosto.body
     - node.type.historianosto
   module:
-    - text
+    - text_with_summary
     - user
 id: node.historianosto.teaser
 targetEntityType: node

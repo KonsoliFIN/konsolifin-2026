@@ -21,7 +21,7 @@ dependencies:
     - media_library
     - path
     - term_reference_tree
-    - text
+    - text_with_summary
 id: node.julkaisu.default
 targetEntityType: node
 bundle: julkaisu

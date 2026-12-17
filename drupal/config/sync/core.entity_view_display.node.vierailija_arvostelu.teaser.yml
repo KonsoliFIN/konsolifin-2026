@@ -9,7 +9,7 @@ dependencies:
     - field.field.node.vierailija_arvostelu.field_arvosana
     - node.type.vierailija_arvostelu
   module:
-    - text
+    - text_with_summary
     - user
 id: node.vierailija_arvostelu.teaser
 targetEntityType: node

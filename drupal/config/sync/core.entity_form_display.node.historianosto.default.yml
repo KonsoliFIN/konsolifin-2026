@@ -7,7 +7,7 @@ dependencies:
     - node.type.historianosto
   module:
     - path
-    - text
+    - text_with_summary
 id: node.historianosto.default
 targetEntityType: node
 bundle: historianosto

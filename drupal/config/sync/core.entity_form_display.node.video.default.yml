@@ -10,10 +10,11 @@ dependencies:
     - field.field.node.video.field_video
     - node.type.video
   module:
+    - autocomplete_deluxe
     - comment
     - media_library
     - path
-    - text
+    - text_with_summary
     - video_embed_field
 id: node.video.default
 targetEntityType: node

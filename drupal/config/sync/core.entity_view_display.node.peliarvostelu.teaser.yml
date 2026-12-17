@@ -22,7 +22,7 @@ dependencies:
     - node.type.peliarvostelu
   module:
     - media
-    - text
+    - text_with_summary
     - user
 id: node.peliarvostelu.teaser
 targetEntityType: node

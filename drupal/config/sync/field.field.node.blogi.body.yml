@@ -7,7 +7,7 @@ dependencies:
     - filter.format.full_html
     - node.type.blogi
   module:
-    - text
+    - text_with_summary
 id: node.blogi.body
 field_name: body
 entity_type: node
