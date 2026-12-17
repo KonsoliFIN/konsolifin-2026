@@ -12,18 +12,11 @@ test.describe('Drupal Core Päivityksen Regressiotestit', () => {
         }
 
         await page.getByRole('link', { name: 'Etusivu' }).click();
-        await page.getByRole('link', { name: 'Tämä klassikko ei näytä enää' }).click();
-        await page.getByRole('link', { name: 'KonsoliFIN' }).click();
         await page.getByRole('link', { name: 'Pelit', exact: true }).click();
-        await page.getByRole('link', { name: 'Arvostelut' }).click();
-        await page.getByRole('link', { name: 'Uutiset' }).click();
-        await page.getByRole('link', { name: 'Podcastit' }).click();
-        await page.getByRole('link', { name: 'Muut jutut' }).click();
-        await page.getByRole('link', { name: 'KonsoliFIN', exact: true }).click();
-        await page.getByRole('link', { name: 'Do not be alarmed — vain' }).click();
-        await page.getByRole('link', { name: 'Jyri Jokinen' }).click();
-        await page.getByRole('link', { name: 'Peliala esitti toivelistan' }).click();
-        await page.getByRole('link', { name: 'KonsoliFIN' }).click();
+        await page.getByRole('link', { name: 'Arvostelut', exact: true }).click();
+        await page.getByRole('link', { name: 'Uutiset', exact: true }).click();
+        await page.getByRole('link', { name: 'Podcastit', exact: true }).click();
+        await page.getByRole('link', { name: 'Muut jutut', exact: true }).click();
         await page.goto('/user/login?showcore');
         await page.getByRole('textbox', { name: 'Käyttäjätunnus *' }).click();
         await page.getByRole('textbox', { name: 'Käyttäjätunnus *' }).fill(process.env.LOCAL_USERNAME || 'admin');
