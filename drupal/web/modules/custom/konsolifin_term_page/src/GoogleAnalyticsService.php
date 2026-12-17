@@ -102,19 +102,7 @@ class GoogleAnalyticsService {
         return [];
       }
 
-      $config     = $this->configFactory->get('konsolifin_term_page.games_page_settings');
-      $propertyId = trim((string) $config->get('ga_property_id'));
-      $dimension  = trim((string) $config->get('ga_thread_dimension'));
-      $days       = (int) ($config->get('ga_date_range_days') ?: self::DEFAULT_DAYS);
-      $key        = json_decode((string) $config->get('ga_service_account_key'), TRUE, 512, JSON_THROW_ON_ERROR);
-
-      if (! is_array($key) || empty($key['client_email']) || empty($key['private_key'])) {
-        $this->logger->warning('Google Analytics service account key is invalid.');
-        return [];
-      }
-
-      $accessToken      = $this->getAccessToken($key);
-      $threadViewCounts = $this->fetchThreadViewCounts($accessToken, $propertyId, $dimension, max(1, $days));
+      $threadViewCounts = $this->fetchTopThreads(self::ROW_LIMIT);
       if (empty($threadViewCounts)) {
         return [];
       }
@@ -126,6 +114,43 @@ class GoogleAnalyticsService {
       ]);
       return [];
     }
+  }
+
+  /**
+   * Fetches the most viewed forum threads from Google Analytics.
+   *
+   * Unlike getMostDiscussedGames(), errors are thrown to the caller, so that
+   * the admin form can show what went wrong.
+   *
+   * @param int $limit
+   *   Maximum number of threads to return.
+   *
+   * @return array
+   *   Array of [thread_id => view_count] pairs, most viewed first, using the
+   *   saved date range.
+   *
+   * @throws \RuntimeException
+   *   If the settings are missing or invalid.
+   * @throws \Throwable
+   *   On HTTP or response decoding errors.
+   */
+  public function fetchTopThreads(int $limit): array {
+    if (! $this->isConfigured()) {
+      throw new \RuntimeException('Google Analytics property ID, thread dimension or service account key is not configured.');
+    }
+
+    $config     = $this->configFactory->get('konsolifin_term_page.games_page_settings');
+    $propertyId = trim((string) $config->get('ga_property_id'));
+    $dimension  = trim((string) $config->get('ga_thread_dimension'));
+    $days       = (int) ($config->get('ga_date_range_days') ?: self::DEFAULT_DAYS);
+    $key        = json_decode((string) $config->get('ga_service_account_key'), TRUE, 512, JSON_THROW_ON_ERROR);
+
+    if (! is_array($key) || empty($key['client_email']) || empty($key['private_key'])) {
+      throw new \RuntimeException('Google Analytics service account key is invalid.');
+    }
+
+    $accessToken = $this->getAccessToken($key);
+    return $this->fetchThreadViewCounts($accessToken, $propertyId, $dimension, max(1, $days), max(1, $limit));
   }
 
   /**
@@ -197,11 +222,13 @@ class GoogleAnalyticsService {
    *   "customEvent:thread_id".
    * @param int $days
    *   How many days back to look.
+   * @param int $limit
+   *   Maximum number of rows to request.
    *
    * @return array
    *   Array of [thread_id => view_count] pairs.
    */
-  private function fetchThreadViewCounts(string $accessToken, string $propertyId, string $dimension, int $days): array {
+  private function fetchThreadViewCounts(string $accessToken, string $propertyId, string $dimension, int $days, int $limit = self::ROW_LIMIT): array {
     $response = $this->httpClient->request('POST', sprintf(self::API_URL, rawurlencode($propertyId)), [
       'headers' => [
         'Authorization' => 'Bearer ' . $accessToken,
@@ -227,7 +254,7 @@ class GoogleAnalyticsService {
         'orderBys'        => [
           ['metric' => ['metricName' => self::METRIC], 'desc' => TRUE],
         ],
-        'limit'           => self::ROW_LIMIT,
+        'limit'           => $limit,
       ],
       'timeout' => 10,
     ]);

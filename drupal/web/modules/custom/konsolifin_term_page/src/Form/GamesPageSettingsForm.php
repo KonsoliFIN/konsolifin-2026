@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace Drupal\konsolifin_term_page\Form;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\Datetime\DateFormatterInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
+use Drupal\konsolifin_term_page\Controller\ForumThreadsController;
+use Drupal\konsolifin_term_page\GoogleAnalyticsService;
 use Drupal\taxonomy\Entity\Term;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Configuration form for the games page settings.
@@ -15,6 +23,25 @@ use Drupal\taxonomy\Entity\Term;
  * Google Analytics access for the games page at /pelit.
  */
 class GamesPageSettingsForm extends ConfigFormBase {
+
+  /**
+   * Number of threads fetched with the "most popular threads" button.
+   */
+  const TOP_THREADS_LIMIT = 50;
+
+  /**
+   * Constructs a GamesPageSettingsForm object.
+   */
+  public function __construct(
+    ConfigFactoryInterface $config_factory,
+    TypedConfigManagerInterface $typedConfigManager,
+    #[Autowire(service: 'konsolifin_term_page.google_analytics_service')]
+    protected readonly GoogleAnalyticsService $googleAnalyticsService,
+    protected readonly EntityTypeManagerInterface $entityTypeManager,
+    protected readonly DateFormatterInterface $dateFormatter,
+  ) {
+    parent::__construct($config_factory, $typedConfigManager);
+  }
 
   /**
    * {@inheritdoc}
@@ -141,7 +168,153 @@ class GamesPageSettingsForm extends ConfigFormBase {
       ],
     ];
 
+    $form['google_analytics']['top_threads_fetch'] = [
+      '#type' => 'submit',
+      '#name' => 'ga_fetch_top_threads',
+      '#value' => $this->t('Fetch @count most popular threads', ['@count' => self::TOP_THREADS_LIMIT]),
+      '#submit' => ['::fetchTopThreadsSubmit'],
+      '#limit_validation_errors' => [],
+      '#ajax' => [
+        'callback' => '::topThreadsAjax',
+        'wrapper' => 'ga-top-threads',
+        'progress' => [
+          'type' => 'throbber',
+          'message' => $this->t('Fetching from Google Analytics…'),
+        ],
+      ],
+      '#suffix' => '<div class="description">' . $this->t('Uses the saved settings: save the form first if you changed them.') . '</div>',
+    ];
+
+    $form['google_analytics']['top_threads'] = [
+      '#type' => 'container',
+      '#attributes' => ['id' => 'ga-top-threads'],
+      'content' => $this->buildTopThreads($form_state->get('ga_top_threads')),
+    ];
+
     return parent::buildForm($form, $form_state);
+  }
+
+  /**
+   * Submit handler for the "most popular threads" button.
+   *
+   * Fetches the threads from Google Analytics on every click and rebuilds
+   * the form so the list is shown.
+   */
+  public function fetchTopThreadsSubmit(array &$form, FormStateInterface $form_state): void {
+    $result = ['fetched' => time(), 'threads' => [], 'error' => NULL];
+    try {
+      $result['threads'] = $this->googleAnalyticsService->fetchTopThreads(self::TOP_THREADS_LIMIT);
+    }
+    catch (\Throwable $e) {
+      $result['error'] = $e->getMessage();
+    }
+    $form_state->set('ga_top_threads', $result);
+    $form_state->setRebuild();
+  }
+
+  /**
+   * AJAX callback for the "most popular threads" button.
+   */
+  public function topThreadsAjax(array &$form, FormStateInterface $form_state): array {
+    return $form['google_analytics']['top_threads'];
+  }
+
+  /**
+   * Builds the render array for the fetched threads.
+   *
+   * @param array|null $result
+   *   The result stored by fetchTopThreadsSubmit(), or NULL if not fetched.
+   *
+   * @return array
+   *   A render array.
+   */
+  protected function buildTopThreads(?array $result): array {
+    if ($result === NULL) {
+      return [];
+    }
+
+    $fetched = $this->dateFormatter->format($result['fetched'], 'custom', 'j.n.Y H:i:s');
+
+    if ($result['error'] !== NULL) {
+      return [
+        '#type' => 'container',
+        '#attributes' => ['class' => ['messages', 'messages--error']],
+        'message' => [
+          '#markup' => $this->t('Fetching threads failed (@time): @error', [
+            '@time' => $fetched,
+            '@error' => $result['error'],
+          ]),
+        ],
+      ];
+    }
+
+    $threads = $result['threads'];
+    $threadIds = array_map('strval', array_keys($threads));
+    $titles = ForumThreadsController::get_thread_titles_by_ids($threadIds);
+
+    // Games linked to the threads, keyed by thread ID.
+    $games = [];
+    if ($threadIds) {
+      $termStorage = $this->entityTypeManager->getStorage('taxonomy_term');
+      $tids = $termStorage->getQuery()
+        ->condition('vid', 'peli')
+        ->condition('field_forum_ketju', $threadIds, 'IN')
+        ->accessCheck(FALSE)
+        ->execute();
+      foreach ($termStorage->loadMultiple($tids) as $term) {
+        $games[(string) $term->get('field_forum_ketju')->value] = $term;
+      }
+    }
+
+    $rows = [];
+    $position = 0;
+    foreach ($threads as $threadId => $views) {
+      $threadId = (string) $threadId;
+      $game = '–';
+      if (isset($games[$threadId])) {
+        $term = $games[$threadId];
+        $game = [
+          'data' => [
+            '#type' => 'link',
+            '#title' => $term->isPublished() ? $term->getName() : $this->t('@name (unpublished)', ['@name' => $term->getName()]),
+            '#url' => $term->toUrl(),
+          ],
+        ];
+      }
+      $rows[] = [
+        ++$position,
+        [
+          'data' => [
+            '#type' => 'link',
+            '#title' => $titles[$threadId] ?? $this->t('Thread @id', ['@id' => $threadId]),
+            '#url' => Url::fromUri(ForumThreadsController::BASE_URL . 'threads/' . $threadId),
+            '#attributes' => ['target' => '_blank', 'rel' => 'noopener'],
+          ],
+        ],
+        $threadId,
+        number_format((int) $views, 0, ',', ' '),
+        $game,
+      ];
+    }
+
+    $days = (int) ($this->config('konsolifin_term_page.games_page_settings')->get('ga_date_range_days') ?: GoogleAnalyticsService::DEFAULT_DAYS);
+
+    return [
+      '#type' => 'table',
+      '#caption' => $this->t('Most viewed threads in the last @days days (fetched @time). Only threads linked to a published game are shown on the games page.', [
+        '@days' => $days,
+        '@time' => $fetched,
+      ]),
+      '#header' => [
+        '#',
+        $this->t('Thread', [], ['context' => 'Forum thread']),
+        $this->t('Thread ID', [], ['context' => 'Forum thread']),
+        $this->t('Views', [], ['context' => 'Page views']),
+        $this->t('Game', [], ['context' => 'Video game']),
+      ],
+      '#rows' => $rows,
+      '#empty' => $this->t('Google Analytics returned no threads.'),
+    ];
   }
 
   /**

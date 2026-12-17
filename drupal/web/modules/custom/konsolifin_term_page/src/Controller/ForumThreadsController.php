@@ -29,6 +29,34 @@ class ForumThreadsController extends ControllerBase {
     }
   }
 
+  /**
+   * Looks up the titles of several forum threads with one query.
+   *
+   * @param int[] $thread_ids
+   *   The thread IDs.
+   *
+   * @return array
+   *   Array of [thread_id => title]. Threads that are not found are missing.
+   *   Empty array if the forum database cannot be reached.
+   */
+  static public function get_thread_titles_by_ids(array $thread_ids): array {
+    $thread_ids = array_values(array_filter(array_map('intval', $thread_ids)));
+    if (empty($thread_ids)) {
+      return [];
+    }
+    try {
+      $connection = Database::getConnection('default', 'xenforo');
+      return $connection->select('xf_thread', 'xt')
+        ->fields('xt', ['thread_id', 'title'])
+        ->condition('thread_id', $thread_ids, 'IN')
+        ->execute()
+        ->fetchAllKeyed();
+    } catch (\Exception $e) {
+      \Drupal::logger('konsolifin_term_page')->error('Database connection failed: @message', ['@message' => $e->getMessage()]);
+      return [];
+    }
+  }
+
   public function query(Request $request, ?string $forum_id = null): JsonResponse {
     // Extract the string typed by the user in the autocomplete text field.
     $string = $request->query->get('q', '');

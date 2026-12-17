@@ -549,4 +549,49 @@ class GoogleAnalyticsServiceTest extends TestCase {
     $this->assertSame('cached-token', $token);
   }
 
+  /**
+   * Tests that fetchTopThreads() throws when the settings are missing.
+   */
+  public function testFetchTopThreadsThrowsWhenNotConfigured(): void {
+    $httpClientMock = $this->createMock(ClientInterface::class);
+    $httpClientMock->expects($this->never())->method('request');
+    $service = $this->buildService($httpClientMock, $this->buildConfigFactory([]));
+
+    $this->expectException(\RuntimeException::class);
+    $service->fetchTopThreads(50);
+  }
+
+  /**
+   * Tests that fetchTopThreads() requests the given number of rows.
+   */
+  public function testFetchTopThreadsUsesLimit(): void {
+    $settings = [
+      'ga_property_id' => '123456789',
+      'ga_thread_dimension' => 'customEvent:thread_id',
+      'ga_service_account_key' => self::validServiceAccountKey(),
+    ];
+
+    $reportOptions = NULL;
+    $httpClientMock = $this->createStub(ClientInterface::class);
+    $httpClientMock->method('request')->willReturnCallback(
+      function (string $method, string $uri, array $options) use (&$reportOptions) {
+        if (str_contains($uri, 'oauth2')) {
+          return $this->buildResponse(json_encode(['access_token' => 'tok', 'expires_in' => 3600]));
+        }
+        $reportOptions = $options;
+        return $this->buildResponse(json_encode(['rows' => [
+          ['dimensionValues' => [['value' => '1']], 'metricValues' => [['value' => '3']]],
+        ]]));
+      },
+    );
+    $cache = $this->createStub(CacheBackendInterface::class);
+    $cache->method('get')->willReturn(FALSE);
+
+    $service = $this->buildService($httpClientMock, $this->buildConfigFactory($settings), NULL, $cache);
+
+    $this->assertSame([1 => 3], $service->fetchTopThreads(50));
+    $this->assertSame(50, $reportOptions['json']['limit']);
+    $this->assertSame('7daysAgo', $reportOptions['json']['dateRanges'][0]['startDate']);
+  }
+
 }
