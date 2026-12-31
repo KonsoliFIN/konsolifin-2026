@@ -33,3 +33,4 @@ update:
 	docker exec konsolifin_web ./vendor/bin/drush updatedb
 	docker exec konsolifin_web ./vendor/bin/drush state:set system.maintenance_mode 0 --input-format=integer
 	docker exec konsolifin_web ./vendor/bin/drush cache:rebuild
+	make pack

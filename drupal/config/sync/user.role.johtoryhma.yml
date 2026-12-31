@@ -12,6 +12,7 @@ dependencies:
   module:
     - filter
     - konsolifin_ads
+    - konsolifin_misc
     - locale
     - node
     - system
@@ -27,6 +28,7 @@ permissions:
   - 'access toolbar'
   - 'access user profiles'
   - 'administer konsolifin ads'
+  - 'administer konsolifin staff page'
   - 'administer menu'
   - 'administer nodes'
   - 'administer themes'

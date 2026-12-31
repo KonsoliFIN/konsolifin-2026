@@ -92,7 +92,8 @@ Tähän on dokumentoitu kaikki erityisesti KonsoliFINiä varten luodut custom-mo
 
 | Sivu | Reitti / URL | Kuvaus ja toteutus |
 |------|--------------|-------------------|
-| **Toimitus** | `/toimitus` | Listaa toimituskunnan jäsenet ryhmiteltynä rooleittain: *Johtoryhmä* (`johtoryhma`), *Toimitus* (`toimitus`) ja *Yhteisösisällöntuottajat* (`yhteisosisallontuottaja`). Näyttää nimen, profiilikuvan ja esittelyn. |
+| **Toimitus** | `/toimitus` | Listaa aktiiviset toimituskunnan jäsenet ryhmiteltynä rooleittain (`StaffListService`, teemapohja `konsolifin-staff-list.html.twig`): *Johtoryhmä* (`johtoryhma`), *Toimitus* (`toimitus`) ja *Yhteisösisällöntuottajat* (`yhteisosisallontuottaja`). Näyttää nimen (`field_oikea_nimi`), johtoryhmän `/toimitus`-kohtaisen tittelin ja mukautetun järjestyksen, profiilikuvan (`field_kuva` Media-entiteetti / nimikirjain-placeholder), esittelyn (`field_esittely`) sekä sosiaalisen median linkit (`field_some_linkit`). |
+| **Toimitussivun asetukset** | `/admin/config/konsolifin/toimitus` | Hallintalomake (`StaffPageSettingsForm`, oikeus `administer konsolifin staff page`), jolla johtoryhmän jäsenille voidaan asettaa vain `/toimitus`-sivulla näkyvä titteli sekä raahattava esitysjärjestys (`konsolifin_misc.staff_page_settings`). |
 | **Arvosteluyhteenvedot** | `/review_summaries` | Englanninkielinen katsaus tuoreimmista peliarvosteluista (`peliarvostelu`), joissa on `field_summary_in_english`. Muuntaa KonsoliFINin 0–400 arvosanan 0–5 tähden asteikolle Metacritic- ja OpenCritic-aggregaattoreille. |
 | **Yleinen RSS** | `/feed/feed.php` | Sivuston pääasiallinen RSS 2.0 -syöte. Sisältää 25 tuoreinta nostettua uutista ja artikkelia; leipätekstistä otetaan vain ensimmäinen kappale. |
 | **Foorumin RSS** | `/feed/forforum.php` | Foorumille suunnattu RSS 2.0 -syöte, joka sisältää artikkeleiden täyden leipätekstin. |
@@ -118,13 +119,17 @@ Tähän on dokumentoitu kaikki erityisesti KonsoliFINiä varten luodut custom-mo
   - **Työnkulkujen ajastukset:** Hakee `workflow_scheduled_transition`-entiteetit, joiden kohdetilana on julkaistu tila (`yleinen_julkaisuputki_julkaistu` tai `uutisputki_julkaistu`), ja sijoittaa sisällöt kalenteriin ajastusajankohdan mukaan. Tukee myös `publish_on`-kenttää työnkuluttomille sisällöille.
   - **Työnkulun tilan näyttäminen:** Julkaisemattoman sisällön taulukkolistauksessa näytetään solmun nykyinen työnkulun tila ihmisluettavana värikoodattuna laatikkomerkintänä (`.kf-workflow-badge`).
   - **Hylättyjen sisältöjen suodatus:** Kaikki tilassa *Hylätty* (`yleinen_julkaisuputki_hylatty` tai `uutisputki_hylatty`) olevat sisällöt jätetään kokonaan pois julkaisemattomien listauksesta.
+- **Toimitussivupalvelu (`StaffListService`, palvelu: `konsolifin_misc.staff_list`):**
+  - Kokoaa `/toimitus`-sivun toimituskunnan jäsenet aktiivisista käyttäjistä rooleittain (`johtoryhma`, `toimitus`, `yhteisosisallontuottaja`) poistaen duplikaatit. Johtoryhmän jäsenet järjestetään asetusten (`konsolifin_misc.staff_page_settings`) painoarvojen mukaan (asettamattomat loppuun aakkosjärjestyksessä) ja heille näytetään `/toimitus`-kohtainen titteli; muut ryhmät lajitellaan suomalaisen aakkosjärjestyksen mukaan.
+  - Näyttää hallintalinkin (`/admin/config/konsolifin/toimitus`) käyttäjille, joilla on `administer konsolifin staff page` -oikeus (`johtoryhma` ja ylläpitäjät).
+  - Renderöi `field_kuva`-mediakuvan (`teaser_thumbnail`-kuvatyyli) tai nimikirjain-placeholderin, `field_esittely`-esittelyn ja `field_some_linkit`-linkit Twig-teemapohjan (`templates/konsolifin-staff-list.html.twig`, tyylit `css/staff-list.css`) sekä välimuistitunnisteiden (`user_list`, `config:konsolifin_misc.staff_page_settings`, käyttäjä-, media- ja tiedostotagit) kera.
 - **Google Analytics / Tag Manager dataLayer -palvelu (`DataLayerService`, palvelu: `konsolifin_misc.datalayer`):**
   - Tuottaa solvusivuille Google Analytics / Tag Manager -seurantaa varten jäsennellyn `window.dataLayer.push(...)` -JavaScript-skriptin.
   - Kerää automaattisesti solmun metatiedot: `platform` (`drupal`), `site_section` (`editorial`), `content_type` (bundle), `content_id` (`nid`), `author` (Realname tai näyttönimi), `game_title` (`field_pelit` ja/tai `field_pelin_nimi`) ja `publication_date` (`YYYY-MM-DD`).
 
 #### 3. Sisältö- ja teemahookit (Drupal 11 OOP #[Hook] -luokat `src/Hook/`):
 - **`KonsolifinMiscThemeHooks` (`#[Hook('theme')]`, `#[Hook('preprocess_node')]`, `#[Hook('preprocess_username')]`):**
-  - Määrittelee teematyylit: `konsolifin_two_week_calendar` ja `konsolifin_create_content_links`.
+  - Määrittelee teematyylit: `konsolifin_two_week_calendar`, `konsolifin_create_content_links` ja `konsolifin_staff_list`.
   - Rikastaa artikkelinäkymän tekijätiedoilla: lisää kirjoittajan kuvan (`author_headshot`, kuvaformaatti `teaser_thumbnail`), esittelyn ensimmäisen kappaleen (`author_bio`) ja sosiaalisen median linkit (`author_social`).
   - Hakee käyttäjän todellisen nimen `realname`-moduulilta tai `getDisplayName()`-metodista ja estää Drupalia lyhentämästä nimeä (`truncated = FALSE`).
 - **`KonsolifinMiscPathautoHooks` (`#[Hook('pathauto_alias_alter')]`):**

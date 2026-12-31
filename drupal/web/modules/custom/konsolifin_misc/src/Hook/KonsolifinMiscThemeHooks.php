@@ -36,6 +36,13 @@ class KonsolifinMiscThemeHooks {
         ],
         'template' => 'konsolifin-create-content-links',
       ],
+      'konsolifin_staff_list' => [
+        'variables' => [
+          'groups' => [],
+          'admin_url' => NULL,
+        ],
+        'template' => 'konsolifin-staff-list',
+      ],
     ];
   }
 

@@ -8,3 +8,8 @@ create-content-links:
     theme:
       css/create-content-links.css: {}
 
+staff-list:
+  css:
+    component:
+      css/staff-list.css: {}
+

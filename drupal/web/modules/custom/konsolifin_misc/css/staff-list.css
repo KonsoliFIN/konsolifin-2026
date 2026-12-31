@@ -1,0 +1,191 @@
+/**
+ * @file
+ * Styles for the editorial staff listing page (/toimitus).
+ *
+ * Uses konsolifin2026 theme CSS custom properties with sensible fallbacks.
+ */
+
+.staff-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xl, 3rem);
+}
+
+.staff-page__admin {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.staff-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg, 1.5rem);
+}
+
+.staff-group__title {
+  margin: 0;
+  padding-bottom: var(--space-sm, 0.5rem);
+  border-bottom: 2px solid var(--color-accent, #df5500);
+  color: var(--color-text-primary, #e8e8ec);
+}
+
+.staff-group__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg, 1.5rem);
+}
+
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg, 1.5rem);
+  padding: var(--space-lg, 1.5rem);
+  background: var(--color-bg-card, #1a1a1f);
+  border: 1px solid var(--color-border, #2a2a32);
+  border-radius: var(--radius-lg, 12px);
+  transition: border-color var(--transition-base, 250ms ease),
+    box-shadow var(--transition-base, 250ms ease);
+}
+
+.staff-card:hover {
+  border-color: var(--color-border-light, #333340);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+.staff-card__media {
+  flex-shrink: 0;
+  width: 140px;
+}
+
+.staff-card__avatar-link {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-md, 8px);
+  overflow: hidden;
+  border: 2px solid var(--color-border, #2a2a32);
+  background: var(--color-bg-elevated, #222228);
+  text-decoration: none;
+  transition: border-color var(--transition-fast, 150ms ease);
+}
+
+.staff-card__avatar-link:hover,
+.staff-card__avatar-link:focus-visible {
+  border-color: var(--color-accent, #df5500);
+}
+
+.staff-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.staff-card__avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: var(--text-3xl, 2rem);
+  font-weight: var(--weight-bold, 700);
+  color: var(--color-text-secondary, #9a9aaa);
+  letter-spacing: 0.04em;
+}
+
+.staff-card__content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm, 0.5rem);
+}
+
+.staff-card__name {
+  margin: 0;
+  font-size: var(--text-xl, 1.25rem);
+  line-height: var(--leading-tight, 1.15);
+}
+
+.staff-card__name a {
+  color: var(--color-text-primary, #e8e8ec);
+  text-decoration: none;
+  transition: color var(--transition-fast, 150ms ease);
+}
+
+.staff-card__name a:hover,
+.staff-card__name a:focus-visible {
+  color: var(--color-accent, #df5500);
+  text-decoration: underline;
+}
+
+.staff-card__role-title {
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-accent, #df5500);
+  line-height: var(--leading-tight, 1.15);
+}
+
+.staff-card__bio {
+  font-size: var(--text-sm, 0.875rem);
+  line-height: var(--leading-relaxed, 1.65);
+  color: var(--color-text-secondary, #9a9aaa);
+}
+
+.staff-card__bio p:last-child {
+  margin-bottom: 0;
+}
+
+.staff-card__bio a {
+  color: var(--color-accent, #df5500);
+}
+
+.staff-card__bio a:hover {
+  color: var(--color-accent-hover, #f06b1a);
+  text-decoration: underline;
+}
+
+.staff-card__social {
+  margin-top: var(--space-xs, 0.25rem);
+  padding-top: var(--space-sm, 0.5rem);
+  border-top: 1px solid var(--color-border, #2a2a32);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.staff-card__social .field__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs, 0.25rem) var(--space-lg, 1.5rem);
+}
+
+.staff-card__social .field__item {
+  display: flex;
+  align-items: center;
+}
+
+.staff-card__social a {
+  color: var(--color-accent, #df5500);
+  text-decoration: none;
+}
+
+.staff-card__social a:hover {
+  color: var(--color-accent-hover, #f06b1a);
+  text-decoration: underline;
+}
+
+.staff-page__empty {
+  color: var(--color-text-secondary, #9a9aaa);
+  font-style: italic;
+}
+
+@media (min-width: 640px) {
+  .staff-card {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .staff-card__media {
+    width: 160px;
+  }
+}

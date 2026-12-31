@@ -5,6 +5,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Url;
 use Drupal\konsolifin_misc\Service\RssFeedService;
+use Drupal\konsolifin_misc\Service\StaffListService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -67,6 +68,13 @@ class KonsolifinController extends ControllerBase
   protected RssFeedService $rssFeedService;
 
   /**
+   * The staff list service.
+   *
+   * @var \Drupal\konsolifin_misc\Service\StaffListService
+   */
+  protected StaffListService $staffListService;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static
@@ -75,6 +83,7 @@ class KonsolifinController extends ControllerBase
     $instance->pagerManager = $container->get('pager.manager');
     $instance->requestStack = $container->get('request_stack');
     $instance->rssFeedService = $container->get('konsolifin_misc.rss_feed');
+    $instance->staffListService = $container->get('konsolifin_misc.staff_list');
     return $instance;
   }
 
@@ -219,102 +228,12 @@ class KonsolifinController extends ControllerBase
     return $output;
   }
 
-  // ---------------------------------------------------------------------------
-  // staffList()
-  //
-  // D7: konsolifin_list_staff()
-  //
-  // Changes:
-  //   - user_role_load_by_name() → user_role_load_by_name() still exists but
-  //     the preferred D11 way is Role storage: loadByProperties(['label' => …])
-  //   - db_select('users_roles') → entityTypeManager User storage + role query
-  //   - user_load($uid) → User::load($uid)
-  //   - field_view_field('user', …) → $user->field_name->view()
-  // ---------------------------------------------------------------------------
-
   /**
    * Staff listing page (/toimitus).
    */
   public function staffList(): array
   {
-    $output = [];
-
-    $role_labels = [
-      'Board' => 'johtoryhmä',
-      'Editorial Staff' => 'toimitus',
-      'Community Writers' => 'yhteisosisallontuottaja',
-    ];
-
-    // Default profile picture source (admin user uid=1).
-    // NOTE: In D11 uid=1 may not be a reliable fallback; adapt as needed.
-    $default_user = \Drupal\user\Entity\User::load(1);
-
-    $shown_people = [];
-    $alias_manager = \Drupal::service('path_alias.manager');
-
-    foreach ($role_labels as $group_label => $role_machine_name) {
-      // Load UIDs that have this role.
-      $uids = $this->entityTypeManager()
-        ->getStorage('user')
-        ->getQuery()
-        ->accessCheck(FALSE)
-        ->condition('roles', $role_machine_name)
-        ->execute();
-
-      if (empty($uids)) {
-        continue;
-      }
-
-      $output[$group_label . '_block'] = [
-        '#type' => 'fieldset',
-        '#title' => $this->t($group_label),
-        '#attributes' => ['class' => ['bg-info', 'text-info']],
-      ];
-
-      foreach ($uids as $uid) {
-        if (isset($shown_people[$uid])) {
-          continue;
-        }
-        $shown_people[$uid] = TRUE;
-
-        /** @var \Drupal\user\Entity\User $profile */
-        $profile = \Drupal\user\Entity\User::load($uid);
-        if (!$profile) {
-          continue;
-        }
-
-        $url = $alias_manager->getAliasByPath('/user/' . $uid);
-        $name = (!$profile->get('field_oikea_nimi')->isEmpty())
-          ? $profile->get('field_oikea_nimi')->value
-          : $profile->getAccountName();
-
-        // Profile picture: use user's own image or fall back to default user.
-        $has_pic = !$profile->get('field_nostokuva')->isEmpty();
-        $pic_entity = $has_pic ? $profile : $default_user;
-        $pic = $pic_entity->get('field_nostokuva')->view([
-          'label' => 'hidden',
-          'settings' => ['image_style' => 'uutisvirta'],
-        ]);
-
-        $desc = $profile->get('field_esittely')->view(['label' => 'hidden']);
-
-        $output[$group_label . '_block'][] = [
-          '#markup' =>
-            '<div class="row">'
-            . '<div class="col-xs-3"><a href="' . $url . '">',
-          'pic' => $pic,
-          'pic_end' => ['#markup' => '</a></div>'],
-          'desc_col' => [
-            '#markup' => '<div class="col-xs-9">'
-              . '<a href="' . $url . '"><h3>' . $name . '</h3></a>',
-          ],
-          'desc' => $desc,
-          'desc_end' => ['#markup' => '</div></div>'],
-        ];
-      }
-    }
-
-    return $output;
+    return $this->staffListService->buildStaffList();
   }
 
   // ---------------------------------------------------------------------------
