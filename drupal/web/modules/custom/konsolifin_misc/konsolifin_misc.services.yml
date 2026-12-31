@@ -41,6 +41,11 @@ services:
       - '@date.formatter'
   Drupal\konsolifin_misc\Service\DataLayerService: '@konsolifin_misc.datalayer'
 
+  konsolifin_misc.staff_list:
+    class: Drupal\konsolifin_misc\Service\StaffListService
+    arguments:
+      - '@entity_type.manager'
+
   # OOP Hook implementations.
   Drupal\konsolifin_misc\Hook\KonsolifinMiscThemeHooks:
     autowire: true

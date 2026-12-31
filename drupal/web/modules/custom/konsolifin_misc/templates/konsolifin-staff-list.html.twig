@@ -1,0 +1,66 @@
+{#
+/**
+ * @file
+ * Template for the editorial staff listing page (/toimitus).
+ *
+ * Available variables:
+ * - groups: Ordered list of role groups, each containing:
+ *   - id: Role machine name (e.g. 'johtoryhma', 'toimitus', 'yhteisosisallontuottaja').
+ *   - label: Translatable group heading.
+ *   - members: List of staff members, each containing:
+ *     - uid: User ID.
+ *     - name: Display name (real name or username).
+ *     - initials: 1–2 character fallback initials when no portrait is set.
+ *     - url: Canonical profile URL.
+ *     - picture: Render array for profile portrait, or null.
+ *     - bio: Render array for field_esittely, or null.
+ *     - social: Render array for field_some_linkit, or null.
+ */
+#}
+<div class="staff-page">
+  {% if groups is not empty %}
+    {% for group in groups %}
+      <section class="staff-group staff-group--{{ group.id|clean_class }}" aria-labelledby="staff-group-{{ group.id|clean_class }}">
+        <h2 id="staff-group-{{ group.id|clean_class }}" class="staff-group__title">
+          {{ group.label }}
+        </h2>
+
+        <div class="staff-group__list">
+          {% for member in group.members %}
+            <article class="staff-card">
+              <div class="staff-card__media">
+                <a href="{{ member.url }}" class="staff-card__avatar-link" aria-label="{{ member.name }}">
+                  {% if member.picture %}
+                    {{ member.picture }}
+                  {% else %}
+                    <span class="staff-card__avatar-placeholder" aria-hidden="true">{{ member.initials }}</span>
+                  {% endif %}
+                </a>
+              </div>
+
+              <div class="staff-card__content">
+                <h3 class="staff-card__name">
+                  <a href="{{ member.url }}">{{ member.name }}</a>
+                </h3>
+
+                {% if member.bio %}
+                  <div class="staff-card__bio">
+                    {{ member.bio }}
+                  </div>
+                {% endif %}
+
+                {% if member.social %}
+                  <div class="staff-card__social">
+                    {{ member.social }}
+                  </div>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  {% else %}
+    <p class="staff-page__empty">{{ 'Toimituksen jäseniä ei löytynyt.'|t }}</p>
+  {% endif %}
+</div>
