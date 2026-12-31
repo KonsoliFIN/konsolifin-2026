@@ -11,6 +11,11 @@
   gap: var(--space-2xl, 3rem);
 }
 
+.staff-page__admin {
+  display: flex;
+  justify-content: flex-start;
+}
+
 .staff-group {
   display: flex;
   flex-direction: column;
@@ -112,6 +117,14 @@
 .staff-card__name a:focus-visible {
   color: var(--color-accent, #df5500);
   text-decoration: underline;
+}
+
+.staff-card__role-title {
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-accent, #df5500);
+  line-height: var(--leading-tight, 1.15);
 }
 
 .staff-card__bio {

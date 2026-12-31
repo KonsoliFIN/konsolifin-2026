@@ -4,6 +4,7 @@
  * Template for the editorial staff listing page (/toimitus).
  *
  * Available variables:
+ * - admin_url: URL to the staff page admin settings form, or null.
  * - groups: Ordered list of role groups, each containing:
  *   - id: Role machine name (e.g. 'johtoryhma', 'toimitus', 'yhteisosisallontuottaja').
  *   - label: Translatable group heading.
@@ -12,12 +13,19 @@
  *     - name: Display name (real name or username).
  *     - initials: 1–2 character fallback initials when no portrait is set.
  *     - url: Canonical profile URL.
+ *     - role_title: Management team title shown only on /toimitus, or null.
  *     - picture: Render array for profile portrait, or null.
  *     - bio: Render array for field_esittely, or null.
  *     - social: Render array for field_some_linkit, or null.
  */
 #}
 <div class="staff-page">
+  {% if admin_url %}
+    <div class="staff-page__admin">
+      <a href="{{ admin_url }}" class="button button--secondary">{{ 'Muokkaa toimitussivun asetuksia'|t }}</a>
+    </div>
+  {% endif %}
+
   {% if groups is not empty %}
     {% for group in groups %}
       <section class="staff-group staff-group--{{ group.id|clean_class }}" aria-labelledby="staff-group-{{ group.id|clean_class }}">
@@ -42,6 +50,10 @@
                 <h3 class="staff-card__name">
                   <a href="{{ member.url }}">{{ member.name }}</a>
                 </h3>
+
+                {% if member.role_title %}
+                  <p class="staff-card__role-title">{{ member.role_title }}</p>
+                {% endif %}
 
                 {% if member.bio %}
                   <div class="staff-card__bio">

@@ -8,3 +8,24 @@ konsolifin_misc.gone_paths:
       sequence:
         type: string
         label: 'Prefix'
+
+konsolifin_misc.staff_page_settings:
+  type: config_object
+  label: 'KonsoliFIN Staff Page Settings'
+  mapping:
+    board_members:
+      type: sequence
+      label: 'Management team members'
+      sequence:
+        type: mapping
+        label: 'Management team member settings'
+        mapping:
+          uid:
+            type: integer
+            label: 'User ID'
+          title:
+            type: label
+            label: 'Role title'
+          weight:
+            type: integer
+            label: 'Weight'

@@ -4,3 +4,10 @@ konsolifin_misc.gone_paths:
   route_name: konsolifin_misc.gone_paths
   parent: system.admin_config_system
   weight: 50
+
+konsolifin_misc.staff_page_settings:
+  title: 'Toimitussivun asetukset'
+  description: 'Määritä johtoryhmän jäsenten tittelit ja esitysjärjestys /toimitus-sivulla.'
+  route_name: konsolifin_misc.staff_page_settings
+  parent: konsolifin_term_page.admin_config_konsolifin
+  weight: 20

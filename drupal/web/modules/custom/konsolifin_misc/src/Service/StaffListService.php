@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\konsolifin_misc\Service;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Routing\UrlGeneratorInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\file\FileInterface;
 use Drupal\media\MediaInterface;
@@ -23,10 +26,28 @@ class StaffListService {
   public const IMAGE_STYLE = 'teaser_thumbnail';
 
   /**
+   * Role ID for the management team (Johtoryhmä).
+   */
+  public const BOARD_ROLE_ID = 'johtoryhma';
+
+  /**
+   * Configuration object name for /toimitus settings.
+   */
+  public const SETTINGS_CONFIG = 'konsolifin_misc.staff_page_settings';
+
+  /**
+   * Permission required to administer the /toimitus page settings.
+   */
+  public const ADMIN_PERMISSION = 'administer konsolifin staff page';
+
+  /**
    * Constructs a StaffListService object.
    */
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
+    protected ConfigFactoryInterface $configFactory,
+    protected AccountInterface $currentUser,
+    protected UrlGeneratorInterface $urlGenerator,
   ) {}
 
   /**
@@ -39,10 +60,88 @@ class StaffListService {
    */
   public function getRoleGroups(): array {
     return [
-      'johtoryhma' => $this->t('Johtoryhmä'),
+      self::BOARD_ROLE_ID => $this->t('Johtoryhmä'),
       'toimitus' => $this->t('Toimitus'),
       'yhteisosisallontuottaja' => $this->t('Yhteisösisällöntuottajat'),
     ];
+  }
+
+  /**
+   * Returns saved management team settings keyed by user ID.
+   *
+   * @return array<int, array{title: string, weight: int}>
+   *   Map of UID to saved role title and weight.
+   */
+  public function getBoardMemberSettings(): array {
+    $configured = $this->configFactory->get(self::SETTINGS_CONFIG)->get('board_members');
+    if (!is_array($configured)) {
+      return [];
+    }
+
+    $settings = [];
+    foreach ($configured as $entry) {
+      if (!is_array($entry) || empty($entry['uid'])) {
+        continue;
+      }
+      $uid = (int) $entry['uid'];
+      if ($uid <= 0) {
+        continue;
+      }
+      $settings[$uid] = [
+        'title' => trim((string) ($entry['title'] ?? '')),
+        'weight' => (int) ($entry['weight'] ?? 0),
+      ];
+    }
+
+    return $settings;
+  }
+
+  /**
+   * Loads active management team members ordered by config weight then name.
+   *
+   * Used by the admin settings form so rows appear in the exact display order.
+   *
+   * @return array<int, array{uid: int, name: string, account_name: string, title: string, weight: ?int}>
+   */
+  public function getOrderedBoardMembers(): array {
+    $userStorage = $this->entityTypeManager->getStorage('user');
+    $uids = $userStorage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('status', 1)
+      ->condition('roles', self::BOARD_ROLE_ID)
+      ->execute();
+
+    $validUids = [];
+    foreach ($uids as $uid) {
+      $uidInt = (int) $uid;
+      if ($uidInt > 0) {
+        $validUids[] = $uidInt;
+      }
+    }
+
+    if (empty($validUids)) {
+      return [];
+    }
+
+    $boardSettings = $this->getBoardMemberSettings();
+    /** @var \Drupal\user\UserInterface[] $profiles */
+    $profiles = $userStorage->loadMultiple($validUids);
+    $members = [];
+
+    foreach ($profiles as $profile) {
+      $uid = (int) $profile->id();
+      $members[] = [
+        'uid' => $uid,
+        'name' => $this->getMemberName($profile),
+        'account_name' => (string) $profile->getAccountName(),
+        'title' => $boardSettings[$uid]['title'] ?? '',
+        'weight' => isset($boardSettings[$uid]) ? $boardSettings[$uid]['weight'] : NULL,
+      ];
+    }
+
+    $this->sortMembers($members, TRUE);
+
+    return $members;
   }
 
   /**
@@ -53,9 +152,13 @@ class StaffListService {
    */
   public function buildStaffList(): array {
     $userStorage = $this->entityTypeManager->getStorage('user');
+    $boardSettings = $this->getBoardMemberSettings();
     $groups = [];
     $shownUids = [];
-    $cacheTags = ['user_list'];
+    $cacheTags = [
+      'user_list',
+      'config:' . self::SETTINGS_CONFIG,
+    ];
 
     foreach ($this->getRoleGroups() as $roleId => $groupLabel) {
       $uids = $userStorage->getQuery()
@@ -81,17 +184,26 @@ class StaffListService {
       /** @var \Drupal\user\UserInterface[] $profiles */
       $profiles = $userStorage->loadMultiple($newUids);
       $members = [];
+      $isBoard = ($roleId === self::BOARD_ROLE_ID);
 
       foreach ($profiles as $profile) {
         $cacheTags = array_merge($cacheTags, $profile->getCacheTags());
-        $members[] = $this->buildMemberData($profile, $cacheTags);
+        $uid = (int) $profile->id();
+        $memberSettings = $isBoard && isset($boardSettings[$uid]) ? $boardSettings[$uid] : NULL;
+        $members[] = $this->buildMemberData($profile, $cacheTags, $memberSettings);
       }
 
       if (empty($members)) {
         continue;
       }
 
-      $this->sortMembers($members);
+      $this->sortMembers($members, $isBoard);
+
+      // Remove internal sorting weight key before passing to template.
+      foreach ($members as &$member) {
+        unset($member['weight']);
+      }
+      unset($member);
 
       $groups[] = [
         'id' => $roleId,
@@ -100,15 +212,21 @@ class StaffListService {
       ];
     }
 
+    $adminUrl = NULL;
+    if ($this->currentUser->hasPermission(self::ADMIN_PERMISSION)) {
+      $adminUrl = $this->urlGenerator->generateFromRoute('konsolifin_misc.staff_page_settings');
+    }
+
     return [
       '#theme' => 'konsolifin_staff_list',
       '#groups' => $groups,
+      '#admin_url' => $adminUrl,
       '#attached' => [
         'library' => ['konsolifin_misc/staff-list'],
       ],
       '#cache' => [
         'tags' => array_values(array_unique($cacheTags)),
-        'contexts' => ['languages:language_interface'],
+        'contexts' => ['languages:language_interface', 'user.permissions'],
       ],
     ];
   }
@@ -120,11 +238,13 @@ class StaffListService {
    *   The user entity.
    * @param string[] $cacheTags
    *   Cache tags array to append media/file cache tags to.
+   * @param array{title: string, weight: int}|null $boardMemberSettings
+   *   Optional board member settings (title and sort weight).
    *
    * @return array
    *   Structured member data for the Twig template.
    */
-  protected function buildMemberData(UserInterface $profile, array &$cacheTags): array {
+  protected function buildMemberData(UserInterface $profile, array &$cacheTags, ?array $boardMemberSettings = NULL): array {
     $name = $this->getMemberName($profile);
     $url = $profile->toUrl()->toString();
 
@@ -163,21 +283,27 @@ class StaffListService {
       $social = $profile->get('field_some_linkit')->view('default');
     }
 
+    $roleTitle = ($boardMemberSettings !== NULL && $boardMemberSettings['title'] !== '')
+      ? $boardMemberSettings['title']
+      : NULL;
+
     return [
       'uid' => (int) $profile->id(),
       'name' => $name,
       'initials' => $this->getInitials($name),
       'url' => $url,
+      'role_title' => $roleTitle,
       'picture' => $picture,
       'bio' => $bio,
       'social' => $social,
+      'weight' => $boardMemberSettings !== NULL ? $boardMemberSettings['weight'] : NULL,
     ];
   }
 
   /**
    * Resolves the display name for a staff member.
    */
-  protected function getMemberName(UserInterface $profile): string {
+  public function getMemberName(UserInterface $profile): string {
     if ($profile->hasField('field_oikea_nimi') && !$profile->get('field_oikea_nimi')->isEmpty()) {
       $realName = trim((string) $profile->get('field_oikea_nimi')->value);
       if ($realName !== '') {
@@ -211,14 +337,32 @@ class StaffListService {
   }
 
   /**
-   * Sorts staff members alphabetically by display name (Finnish locale).
+   * Sorts staff members by optional configured weight, then alphabetically.
    *
    * @param array<int, array<string, mixed>> $members
    *   Members array sorted in-place.
+   * @param bool $useWeight
+   *   When TRUE, members with a non-null 'weight' are ordered by weight first,
+   *   followed by unweighted members in alphabetical order.
    */
-  protected function sortMembers(array &$members): void {
+  protected function sortMembers(array &$members, bool $useWeight = FALSE): void {
     $collator = class_exists(\Collator::class) ? new \Collator('fi_FI') : NULL;
-    usort($members, static function (array $a, array $b) use ($collator): int {
+    usort($members, static function (array $a, array $b) use ($collator, $useWeight): int {
+      if ($useWeight) {
+        $aHasWeight = isset($a['weight']) && $a['weight'] !== NULL;
+        $bHasWeight = isset($b['weight']) && $b['weight'] !== NULL;
+
+        if ($aHasWeight && $bHasWeight) {
+          $weightCmp = $a['weight'] <=> $b['weight'];
+          if ($weightCmp !== 0) {
+            return $weightCmp;
+          }
+        }
+        elseif ($aHasWeight !== $bHasWeight) {
+          return $aHasWeight ? -1 : 1;
+        }
+      }
+
       if ($collator !== NULL) {
         $result = $collator->compare($a['name'], $b['name']);
         if ($result !== FALSE) {

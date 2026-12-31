@@ -102,3 +102,11 @@ konsolifin_misc.gone_paths:
     _title: 'Poistetut polut (HTTP 410 Gone)'
   requirements:
     _permission: 'administer site configuration'
+
+konsolifin_misc.staff_page_settings:
+  path: '/admin/config/konsolifin/toimitus'
+  defaults:
+    _form: '\Drupal\konsolifin_misc\Form\StaffPageSettingsForm'
+    _title: 'Toimitussivun asetukset'
+  requirements:
+    _permission: 'administer konsolifin staff page'

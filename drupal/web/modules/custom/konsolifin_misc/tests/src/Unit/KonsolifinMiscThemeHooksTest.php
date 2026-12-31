@@ -73,6 +73,7 @@ class KonsolifinMiscThemeHooksTest extends TestCase {
     $this->assertArrayHasKey('konsolifin_staff_list', $theme);
     $this->assertSame('konsolifin-staff-list', $theme['konsolifin_staff_list']['template']);
     $this->assertArrayHasKey('groups', $theme['konsolifin_staff_list']['variables']);
+    $this->assertArrayHasKey('admin_url', $theme['konsolifin_staff_list']['variables']);
   }
 
   /**
